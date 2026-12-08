@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>灰姑娘（走錯棚版）— 網頁短片</title>
+<style>
+  :root{ --bar:#14161c; --ink:#e9ecf2; --dim:#9aa3b5; --acc:#ffd166; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;color:var(--ink);
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Heiti TC",system-ui,sans-serif;}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+  /* 16:9 舞台：等比縮放，直式手機自動加黑邊 */
+  #stage{position:relative;width:min(100vw, calc((100vh - 56px) * 16 / 9));aspect-ratio:16/9;
+    background:#000;overflow:hidden;user-select:none}
+  #svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #danceVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+  #subs{position:absolute;left:0;right:0;bottom:3.2%;text-align:center;pointer-events:none;
+    font-weight:700;font-size:clamp(11px,2.05vw,26px);line-height:1.35;padding:0 4%}
+  #subs span{display:inline-block;background:rgba(0,0,0,.72);padding:.28em .7em;border-radius:.35em;
+    text-shadow:0 1px 2px #000}
+  #subs.off{display:none}
+  #start{position:absolute;inset:0;display:flex;flex-direction:column;gap:3vh;align-items:center;justify-content:center;
+    background:rgba(8,10,16,.86);cursor:pointer;text-align:center;padding:4%}
+  #start h1{margin:0;font-size:clamp(18px,3.4vw,44px);letter-spacing:.06em}
+  #start p{margin:0;color:var(--dim);font-size:clamp(11px,1.4vw,18px)}
+  #start button{font:inherit;font-weight:800;font-size:clamp(14px,2.2vw,28px);padding:.6em 1.8em;border:0;border-radius:999px;
+    background:var(--acc);color:#231c00;cursor:pointer}
+  #end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;
+    font-size:clamp(20px,5vw,64px);font-weight:900;letter-spacing:.3em;background:rgba(0,0,0,.45)}
+  #bar{width:min(100vw, calc((100vh - 56px) * 16 / 9));height:56px;background:var(--bar);
+    display:flex;align-items:center;gap:10px;padding:0 12px;font-size:14px}
+  #bar button,#bar select{font:inherit;background:#262b38;color:var(--ink);border:1px solid #3a4155;
+    border-radius:8px;padding:6px 10px;cursor:pointer}
+  #bar button:hover{background:#323848}
+  #seek{flex:1;min-width:60px;accent-color:var(--acc)}
+  #time{font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+  #act{color:var(--acc);white-space:nowrap;min-width:5.5em}
+  label{display:flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+  @media (max-width:640px){ #bar{font-size:12px;gap:6px;padding:0 6px} #act{display:none} }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <svg id="svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="舞台"></svg>
+  <video id="danceVideo" playsinline muted></video>
+  <div id="subs"></div>
+  <div id="end">劇終</div>
+  <div id="start">
+    <h1>灰姑娘（走錯棚版）</h1>
+    <p>共 6 幕・約 2 分 34 秒（不含兩支舞）</p>
+    <button id="startBtn">▶ 播放</button>
+    <p>瀏覽器限制自動播放，請點一下開始（聲音才會出來）</p>
+  </div>
+</div>
+
+<div id="bar">
+  <button id="playBtn" title="播放／暫停（空白鍵）">▶</button>
+  <button id="replayBtn" title="重新播放">⟲</button>
+  <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="時間軸">
+  <span id="time">0:00 / 0:00</span>
+  <span id="act">幕 1</span>
+  <label><input id="subToggle" type="checkbox" checked>字幕</label>
+  <select id="speed" aria-label="播放速度">
+    <option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option>
+  </select>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+   灰姑娘（走錯棚版）— 單檔網頁短片
+   架構：一份資料（CONFIG / AUDIO / TIMELINE）＋ rAF 統一調度。
+   畫面是「時間的純函式」：任何時間點都能直接算出正確畫面（可拖曳）。
+   ========================================================================== */
+
+/* ───────────────────────── 1. 可替換設定 ───────────────────────── */
+const CONFIG = {
+  // 跳舞片段：填入影片路徑即改播影片（留 null 則用預設燈光＋音符動畫）
+  dance: {
+    D1: { video: null, dur: 60, label: "跳舞 1：小組舞（5 人）" },
+    D2: { video: null, dur: 60, label: "跳舞 2：全班舞（30 人）" }
+  },
+  // 換成真音檔：把 src 填成檔案路徑（相對於 index.html），例如 "audio/N01.mp3"
+  // 沒填 src 的 ID 會用 SpeechSynthesis（zh-TW）或 Web Audio 合成音暫代。
+  narrVoice: { pitch: 0.55, rate: 0.88 }
+};
+
+/* ───────────────────────── 2. 音訊資料表 ─────────────────────────
+   每個 ID 都有 src 欄位；tts 是瀏覽器語音暫代用的文字；pitch/rate 是語音參數。 */
+const AUDIO = {
+  // 旁白（低沉穩重）
+  N01:{src:null,tts:"很久很久以前，有一位善良、溫柔、勤勞的，女孩，名叫灰姑娘。",lang:"zh-TW"}, // 「勤勞」後停 0.5 秒
+  N02:{src:null,tts:"她的繼爸和姊姊們，都非常疼愛她。",lang:"zh-TW"},
+  N03:{src:null,tts:"灰姑娘，從不抱怨。",lang:"zh-TW"},
+  N04:{src:null,tts:"這位同學，走錯棚了。",lang:"zh-TW"},
+  N05:{src:null,tts:"灰姑娘傷心地哭了。這時，美麗的仙女教母出現了。",lang:"zh-TW"},
+  N06:{src:null,tts:"仙女正太扭腰，變出一件閃耀的星空禮服！",lang:"zh-TW"},
+  N07:{src:null,tts:"還有一雙閃閃發亮的水晶鞋！",lang:"zh-TW"},
+  N08:{src:null,tts:"一隻。水晶鞋。",lang:"zh-TW"},
+  N09:{src:null,tts:"仙女提醒：午夜十二點，魔法就會消失。",lang:"zh-TW"},
+  N10:{src:null,tts:"你們兩位，真的走錯了。",lang:"zh-TW"},
+  N11:{src:null,tts:"舞會上，英俊的王子愛上了這位神祕的女孩。",lang:"zh-TW"},
+  N12:{src:null,tts:"鐘聲響起，十二點到了！灰姑娘倉皇逃走。",lang:"zh-TW"},
+  N13:{src:null,tts:"王子決定，找出鞋子的主人。",lang:"zh-TW"},
+  N14:{src:null,tts:"第一位，大姊。",lang:"zh-TW"},
+  N15:{src:null,tts:"第二位，二姊。",lang:"zh-TW"},
+  N16:{src:null,tts:"第三位，繼爸。",lang:"zh-TW"},
+  N17:{src:null,tts:"最後，一位拿著掃把的女孩走了進來。",lang:"zh-TW"},
+  N18:{src:null,tts:"鞋子，完美合腳。",lang:"zh-TW"},
+  N19:{src:null,tts:"另一隻，大家不要看。",lang:"zh-TW"},
+  N20:{src:null,tts:"王子與灰姑娘結婚了，從此過著幸福快樂的日子。",lang:"zh-TW"},
+  N21:{src:null,tts:"大概吧。",lang:"zh-TW"},
+  N22:{src:null,tts:"算了。",lang:"zh-TW"},
+  // 角色配音（各自不同音高；嘴巴不動，靠身體演）
+  V01:{src:null,who:["dad"],tts:"掃地。",lang:"zh-TW",pitch:0.4,rate:0.85},
+  V02:{src:null,who:["sis1"],tts:"我的裙子呢？",lang:"zh-TW",pitch:1.5,rate:1.1},
+  V03:{src:null,who:["sis2"],tts:"我的頭髮呢？",lang:"zh-TW",pitch:1.7,rate:1.05},
+  V04:{src:null,who:["red"],tts:"小妹你別慌，看看姊姊的實力。",lang:"zh-TW",pitch:1.3,rate:1.05},
+  V05:{src:null,who:["wolf"],tts:"小紅帽！你把三隻小豬藏到哪裡了？",lang:"zh-TW",pitch:0.7,rate:1.2},
+  V06:{src:null,who:["red"],tts:"我沒有！",lang:"zh-TW",pitch:1.4,rate:1.2},
+  V07:{src:null,who:["fairy"],tts:"咦？",lang:"zh-TW",pitch:1.6,rate:0.95},
+  V08:{src:null,who:["fairy"],tts:"應該可以吧？",lang:"zh-TW",pitch:1.5,rate:0.9},
+  V09:{src:null,who:["prince"],tts:"哇——",lang:"zh-TW",pitch:0.9,rate:0.8},
+  V10:{src:null,who:["wolf"],tts:"小豬到底在哪！",lang:"zh-TW",pitch:0.75,rate:1.25},
+  V11:{src:null,who:["red"],tts:"別追了！",lang:"zh-TW",pitch:1.45,rate:1.25},
+  V12:{src:null,who:["prince","cindy"],tts:"舞會開始！",lang:"zh-TW",pitch:1.1,rate:1.1},
+  V13:{src:null,who:["cindy"],tts:"抱歉，我得走了。",lang:"zh-TW",pitch:1.35,rate:1.2},
+  V14:{src:null,who:["prince"],tts:"為什麼？",lang:"zh-TW",pitch:0.95,rate:1.0},
+  V15:{src:null,who:["cindy"],tts:"我……回去會塞車，我路上老塞了。",lang:"zh-TW",pitch:1.35,rate:0.95},
+  V16:{src:null,who:["prince"],tts:"啊？你烙賽了？",lang:"zh-TW",pitch:1.0,rate:1.2},
+  V17:{src:null,who:["cindy"],tts:"噢不，我的備用鞋——",lang:"zh-TW",pitch:1.5,rate:1.0},
+  V18:{src:null,who:["prince"],tts:"我一定要找到她！",lang:"zh-TW",pitch:0.95,rate:1.1},
+  V19:{src:null,who:["sis1"],tts:"剛剛好！",lang:"zh-TW",pitch:1.5,rate:1.0},
+  V20:{src:null,who:["sis2"],tts:"我的腳是玻璃做的。",lang:"zh-TW",pitch:1.7,rate:0.9},
+  V21:{src:null,who:["prince"],tts:"這隻……是螢光粉色的。",lang:"zh-TW",pitch:0.9,rate:0.85},
+  V22:{src:null,who:["dad"],tts:"這是……設計款。",lang:"zh-TW",pitch:0.5,rate:0.9},
+  V23:{src:null,who:["guardB"],tts:"穩了。",lang:"zh-TW",pitch:1.2,rate:0.9},
+  V24:{src:null,who:["wolf"],tts:"小豬呢？",lang:"zh-TW",pitch:0.7,rate:0.9},
+  V25:{src:null,who:["red"],tts:"那是下一個故事。",lang:"zh-TW",pitch:1.3,rate:0.9},
+  V26:{src:null,who:["cindy"],tts:"舞——會——開——始！",lang:"zh-TW",pitch:0.35,rate:0.7},
+  // 音效（Web Audio 合成暫代；S12/S22 是跳舞音樂）
+  S01:{src:null,name:"翻書聲"}, S02:{src:null,name:"小鈴鐺"}, S03:{src:null,name:"投進垃圾桶咚＋叮"},
+  S04:{src:null,name:"狼嚎"}, S05:{src:null,name:"卡通追逐"}, S06:{src:null,name:"魔法叮咚"},
+  S07:{src:null,name:"蚊子嗡"}, S08:{src:null,name:"拍手啪"}, S09:{src:null,name:"閃亮"},
+  S10:{src:null,name:"啪咚啪咚腳步"}, S11:{src:null,name:"心跳"}, S12:{src:null,name:"小組舞音樂"},
+  S13:{src:null,name:"鐘聲 12 下"}, S14:{src:null,name:"拖鞋落地啪"}, S15:{src:null,name:"小號"},
+  S16:{src:null,name:"彈飛咻啪"}, S17:{src:null,name:"聖光和聲"}, S18:{src:null,name:"婚禮進行曲"},
+  S19:{src:null,name:"疊東西咚"}, S20:{src:null,name:"唱片刮停"}, S21:{src:null,name:"舞曲前奏 4 拍"},
+  S22:{src:null,name:"全班舞音樂"}
+};
+
+/* ───────────────────────── 3. 時間軸（唯一節奏來源） ─────────────────────────
+   欄位：t = 劇本時間 "mm:ss"（可寫小數，如 "0:07.6"）；type = action | narr | voice | sfx | dance | camera
+   action 欄位：who（角色／道具／'all'）、x,y（舞台座標）、mv（位移秒數）、pose、loop、loopDur、
+               eyes/mouth（覆寫表情）、front（臉朝觀眾）、vis、costume、footL/footR、attach/anchor（道具掛在誰身上）
+   想調某一幕節奏：只改這裡的 t / mv / loopDur。 */
+const TIMELINE = [
+  /* ═══ 幕 1　疼愛（0:00–0:23）═══ */
+  {t:"0:00", type:"action", who:"cindy", vis:true, x:250, y:690, pose:"sleep", loop:"snore"},
+  {t:"0:00", type:"action", who:"broom", vis:true, attach:"cindy", anchor:"handR"},
+  {t:"0:00", type:"sfx",   id:"S01"},
+  {t:"0:00", type:"narr",  id:"N01"},
+  {t:"0:07", type:"action", who:["dad","sis1","sis2"], vis:true, x:-160, y:690, pose:"stand", loop:"walk", loopDur:1.0},
+  {t:"0:07", type:"action", who:"dad",  x:520, mv:1.0},
+  {t:"0:07", type:"action", who:"sis1", x:680, mv:1.0},
+  {t:"0:07", type:"action", who:"sis2", x:830, mv:1.0},
+  {t:"0:07", type:"voice", id:"V01"},
+  {t:"0:07.6", type:"action", who:"dad", pose:"shades", loop:"bob"},
+  {t:"0:07.6", type:"action", who:"cindy", pose:"startled"},
+  {t:"0:08.3", type:"action", who:"cindy", pose:"sweep", loop:"sweepFast"},
+  {t:"0:09", type:"narr",  id:"N02"},
+  {t:"0:09", type:"action", who:"dad",  pose:"photo", loop:"bob"},
+  {t:"0:09", type:"action", who:"sis1", pose:"photo1", loop:"bob"},
+  {t:"0:09", type:"action", who:"sis2", pose:"photo2", loop:"bob"},
+  {t:"0:09", type:"camera", cx:660, cy:470, zoom:1.5, mv:0.6},
+  {t:"0:11.6", type:"camera", cx:800, cy:450, zoom:1, mv:0.6},
+  {t:"0:12", type:"voice", id:"V02"},
+  {t:"0:12", type:"action", who:"sis1", pose:"demand", loop:"bob"},
+  {t:"0:14", type:"voice", id:"V03"},
+  {t:"0:14", type:"action", who:"sis2", pose:"demand", loop:"bob"},
+  {t:"0:16", type:"narr",  id:"N03"},
+  {t:"0:18", type:"action", who:"cindy", pose:"deadpan", front:true, loop:null},   // 面無表情看觀眾，停 2 秒
+  {t:"0:18", type:"action", who:"broom", dx:44, dy:-30},                          // 掃把移開，不要擋住臉
+  {t:"0:18", type:"camera", cx:250, cy:480, zoom:2.2, mv:0.25},
+  {t:"0:18", type:"action", who:["dad","sis1","sis2"], loop:null},
+  {t:"0:20", type:"camera", cx:800, cy:450, zoom:1, mv:0.3},
+  {t:"0:20", type:"action", who:"dad",  pose:"grab", x:470, mv:0.3, loop:null},
+  {t:"0:20", type:"action", who:"sis1", pose:"grab", x:560, mv:0.3, loop:null},
+  {t:"0:20", type:"action", who:"sis2", pose:"grab", x:400, mv:0.3, loop:null},
+  {t:"0:20.5", type:"action", who:["dad","sis1","sis2"], pose:"throw"},
+  {t:"0:20.5", type:"action", who:["p1","p2","p3","p4","p5","p6"], vis:true, x:330, y:690, mv:0.5, arc:140}, // 垃圾丟向灰姑娘
+  {t:"0:20.9", type:"action", who:"p1", x:150, y:690}, {t:"0:20.9", type:"action", who:"p2", x:320, y:690},
+  {t:"0:20.9", type:"action", who:"p3", x:480, y:690}, {t:"0:20.9", type:"action", who:"p4", x:200, y:690},
+  {t:"0:20.9", type:"action", who:"p5", x:390, y:690}, {t:"0:20.9", type:"action", who:"p6", x:520, y:690},
+  {t:"0:21.1", type:"action", who:["dad","sis1","sis2"], pose:"photo", loop:"bob"},
+  {t:"0:21.7", type:"action", who:["dad","sis1","sis2"], x:-180, mv:0.8, pose:"stand", loop:"walk", loopDur:0.8},
+
+  /* ═══ 幕 2　小紅帽走錯棚（0:23–0:36）═══ */
+  {t:"0:23", type:"sfx",   id:"S02"},
+  {t:"0:23", type:"action", who:"red", vis:true, x:1660, y:560, pose:"walk", loop:"walk"},
+  {t:"0:23", type:"action", who:"red", x:1050, y:610, mv:2.4, loop:"walk", loopDur:2.4},
+  {t:"0:23", type:"action", who:"cindy", pose:"sweep", loop:"sweep", front:false},
+  {t:"0:23", type:"action", who:"broom", dx:0, dy:0},
+  {t:"0:23", type:"voice", id:"V04"},
+  {t:"0:25.2", type:"action", who:"red", x:560, y:660, mv:0.9, loop:"walk", loopDur:0.9},
+  {t:"0:26", type:"action", who:"red", pose:"pick", loop:null},
+  {t:"0:26.2", type:"action", who:"p3", attach:"red", anchor:"handR", dx:0, dy:0, mv:0.25, drop:50},
+  {t:"0:26.6", type:"action", who:"red", pose:"toss", face:-1},
+  {t:"0:26.6", type:"action", who:"p3", attach:null, x:430, y:656, mv:0.5, arc:150},
+  {t:"0:27.1", type:"action", who:"p3", vis:false},
+  {t:"0:27.1", type:"sfx",   id:"S03"},
+  {t:"0:27.2", type:"action", who:"cindy", pose:"deadpan", front:true, loop:null},
+  {t:"0:27.2", type:"action", who:"red", pose:"stand", face:1, loop:"bob"},
+  {t:"0:28", type:"action", who:"wolf", vis:true, x:1700, y:560, pose:"run", loop:"run"},
+  {t:"0:28", type:"action", who:"wolf", x:780, y:610, mv:0.9, loop:"run", loopDur:0.9},
+  {t:"0:28", type:"sfx",   id:"S04"},
+  {t:"0:28.9", type:"action", who:"wolf", pose:"pant", loop:"pant"},
+  {t:"0:29", type:"voice", id:"V05"},
+  {t:"0:32", type:"voice", id:"V06"},
+  {t:"0:32", type:"action", who:"red", pose:"deny", loop:"bob"},
+  {t:"0:32.4", type:"sfx",   id:"S05"},
+  {t:"0:32.4", type:"action", who:"red", pose:"run", x:-220, y:660, mv:1.2, loop:"run"},
+  {t:"0:32.8", type:"action", who:"wolf", pose:"run", x:-260, y:610, mv:1.2, loop:"run"},
+  {t:"0:33", type:"narr",  id:"N04"},
+  {t:"0:33", type:"action", who:"cindy", pose:"lookDown", front:false, loop:null},
+  {t:"0:34.3", type:"action", who:"cindy", pose:"deadpan", front:true},
+  {t:"0:35", type:"action", who:"cindy", pose:"cry", loop:"cry"},
+
+  /* ═══ 幕 3　魔法失敗（0:36–1:04）═══ */
+  {t:"0:36", type:"narr",  id:"N05"},
+  {t:"0:39", type:"sfx",   id:"S06"},
+  {t:"0:39", type:"action", who:"fairy", vis:true, x:1700, y:660, pose:"elegant", loop:"walk"},
+  {t:"0:39", type:"action", who:"fairy", x:1180, mv:1.2, loop:"walk", loopDur:1.2},
+  {t:"0:39", type:"action", who:"box", vis:true, x:1060, y:690},
+  {t:"0:39", type:"action", who:"cindy", pose:"stand", loop:null, face:1},
+  {t:"0:41", type:"sfx",   id:"S07"},
+  {t:"0:41", type:"action", who:"fairy", pose:"mosquito", loop:"chase", x:1000, mv:0.6},
+  {t:"0:42", type:"sfx",   id:"S08"},
+  {t:"0:42", type:"action", who:"fairy", pose:"clap", loop:null},
+  {t:"0:43", type:"voice", id:"V07"},
+  {t:"0:43", type:"action", who:"fairy", pose:"huh"},
+  {t:"0:44", type:"narr",  id:"N06"},
+  {t:"0:44", type:"action", who:"fairy", pose:"wiggle", loop:"wiggle"},
+  {t:"0:45", type:"action", who:"fairy", pose:"pull", loop:null},
+  {t:"0:45", type:"action", who:"bagdress", vis:true, x:1060, y:640, mv:0.01},
+  {t:"0:45", type:"action", who:"bagdress", attach:"fairy", anchor:"handR", dx:0, dy:-40, mv:0.5, drop:90},
+  {t:"0:45.6", type:"action", who:"cindy", pose:"disgust"},
+  {t:"0:47", type:"action", who:"fairy", pose:"present", loop:"bob", face:-1},
+  {t:"0:47", type:"action", who:"frame", vis:true, attach:"fairy", anchor:"handR", dx:0, dy:-20},
+  {t:"0:48", type:"action", who:"frame", attach:"cindy", anchor:"handR", dx:0, dy:-20, mv:0.4, drop:60},
+  {t:"0:48", type:"action", who:"fairy", pose:"wiggle", loop:"wiggle"},
+  {t:"0:48", type:"action", who:"cindy", pose:"look", loop:null},
+  {t:"0:49", type:"sfx",   id:"S09"},
+  {t:"0:49", type:"action", who:"bagdress", vis:false},
+  {t:"0:49", type:"action", who:"cindy", costume:"bag", pose:"twirl", loop:"twirl", x:640, mv:0.6},
+  {t:"0:49", type:"camera", cx:640, cy:500, zoom:1.5, mv:0.4},
+  {t:"0:51", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
+  {t:"0:51", type:"narr",  id:"N07"},
+  {t:"0:51", type:"action", who:"cindy", pose:"stand", loop:"bob", x:520, mv:0.6},
+  {t:"0:51", type:"action", who:"frame", vis:false},
+  {t:"0:51", type:"action", who:"fairy", pose:"wiggle", loop:"wiggle", face:1},
+  {t:"0:53.5", type:"action", who:"fairy", pose:"shake", loop:"shake", x:1010, mv:0.3},
+  {t:"0:54.6", type:"action", who:"slip", vis:true, x:1060, y:690, mv:0.4, drop:70},
+  {t:"0:56", type:"narr",  id:"N08", delay:1},
+  {t:"0:56", type:"action", who:"fairy", pose:"shrug", loop:null},
+  {t:"0:56.5", type:"action", who:"cindy", x:820, mv:0.5, pose:"walk", loop:"walk", loopDur:0.5},
+  {t:"0:57", type:"action", who:"slip", vis:false},
+  {t:"0:57", type:"action", who:"cindy", footL:"slip", pose:"showFoot", loop:"bob"},
+  {t:"0:57", type:"camera", cx:820, cy:600, zoom:1.9, mv:0.4},
+  {t:"0:59", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
+  {t:"0:59", type:"voice", id:"V08"},
+  {t:"0:59", type:"action", who:"fairy", pose:"shrug", loop:"bob"},
+  {t:"1:00", type:"narr",  id:"N09"},
+  {t:"1:00", type:"action", who:"fairy", pose:"twelve"},
+  {t:"1:02", type:"action", who:"fairy", x:1720, mv:0.9, pose:"elegant", loop:"walk", loopDur:0.9},
+  {t:"1:03", type:"action", who:"box", vis:false},
+  {t:"1:03", type:"action", who:"cindy", pose:"stand", loop:null},
+
+  /* ═══ 幕 4　舞會（1:04–1:41）═══ */
+  {t:"1:04", type:"sfx",   id:"S10"},
+  {t:"1:04", type:"voice", id:"V09"},
+  {t:"1:04", type:"action", who:"prince", vis:true, x:-180, y:680, pose:"walk", loop:"walk"},
+  {t:"1:04", type:"action", who:"prince", x:860, mv:1.0, loop:"walk", loopDur:1.0},
+  {t:"1:04", type:"action", who:"guardA", vis:true, x:-180, y:640, pose:"stand", loop:"walk", loopDur:0.8},
+  {t:"1:04", type:"action", who:"guardA", x:1150, mv:0.8},
+  {t:"1:04", type:"action", who:"guardB", vis:true, x:1760, y:640, pose:"stand", loop:"walk", loopDur:0.8},
+  {t:"1:04", type:"action", who:"guardB", x:1290, mv:0.8},
+  {t:"1:04", type:"action", who:"cindy", x:560, mv:2.6, pose:"walk", loop:"limp", loopDur:2.6}, // 啪咚、啪咚
+  {t:"1:04.8", type:"action", who:"prince", pose:"flourish", loop:"bob"},
+  {t:"1:04.8", type:"camera", cx:600, cy:650, zoom:2.0, mv:0.4},
+  {t:"1:07.4", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
+  {t:"1:08", type:"sfx",   id:"S11"},
+  {t:"1:08", type:"action", who:"prince", pose:"slowmo", loop:"sway", face:-1},
+  {t:"1:08", type:"action", who:"cindy", pose:"slowmo", loop:"sway"},
+  {t:"1:08", type:"camera", cx:710, cy:500, zoom:1.5, mv:0.6},
+  {t:"1:10", type:"sfx",   id:"S04"},
+  {t:"1:10", type:"sfx",   id:"S05"},
+  {t:"1:10", type:"action", who:"wolf", vis:true, x:-300, y:545, pose:"run", loop:"run"},
+  {t:"1:10", type:"action", who:"wolf", x:1750, mv:2.4},
+  {t:"1:10", type:"action", who:"red", vis:true, x:-160, y:560, pose:"run", loop:"run"},
+  {t:"1:10", type:"action", who:"red", x:1900, mv:2.4},
+  {t:"1:10", type:"voice", id:"V10"},
+  {t:"1:11", type:"voice", id:"V11"},
+  {t:"1:13", type:"narr",  id:"N10"},
+  {t:"1:13", type:"action", who:["prince","cindy","guardA","guardB"], pose:"turnLook", loop:null, front:true},
+  {t:"1:13", type:"action", who:["wolf","red"], vis:false},
+  {t:"1:13", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
+  {t:"1:14.6", type:"action", who:["prince","cindy","guardA","guardB"], front:false, pose:"stand", loop:"bob"},
+  {t:"1:16", type:"voice", id:"V12"},
+  {t:"1:16", type:"action", who:["prince","cindy"], pose:"cheer"},
+  {t:"1:16", type:"action", who:["d1","d2","d3"], vis:true, form:"ball", mv:0.9, pose:"run", loop:"run", loopDur:0.9},
+  {t:"1:16", type:"action", who:["guardA","guardB"], pose:"stand", loop:"bob"},
+  {t:"1:16", type:"dance", id:"D1", music:"S12"},          // 劇本時間在此暫停，舞完接著演
+  /* ── 跳舞 1 結束，劇本時間繼續 ── */
+  {t:"1:18", type:"narr",  id:"N11"},
+  {t:"1:18", type:"action", who:["d1","d2","d3","prince","cindy"], pose:"freeze", loop:null},
+  {t:"1:19", type:"action", who:["d1","d2","d3"], form:"wings", mv:1.0, pose:"walk", loop:"walk", loopDur:1.0},
+  {t:"1:19", type:"action", who:["guardA","guardB"], x:1250, mv:1.0, pose:"stand", loop:null},
+  {t:"1:19", type:"action", who:["guardA","guardB"], y:640},
+  {t:"1:19.2", type:"action", who:"cindy", pose:"stand", face:1},
+  {t:"1:19.2", type:"action", who:"prince", pose:"stand", face:-1},
+  {t:"1:22", type:"voice", id:"V13"},
+  {t:"1:22", type:"action", who:"cindy", pose:"hurry", loop:"bob"},
+  {t:"1:24", type:"voice", id:"V14"},
+  {t:"1:24", type:"action", who:"prince", pose:"shock"},
+  {t:"1:25", type:"voice", id:"V15"},
+  {t:"1:25", type:"action", who:"cindy", pose:"drive", loop:"drive"},
+  {t:"1:25.4", type:"action", who:"prince", pose:"confused", loop:"bob"},
+  {t:"1:28", type:"voice", id:"V16"},
+  {t:"1:28", type:"action", who:"prince", pose:"loud", loop:"shake"},
+  {t:"1:30", type:"narr",  id:"N12"},
+  {t:"1:30", type:"sfx",   id:"S13"},
+  {t:"1:30", type:"action", who:"cindy", pose:"flee", loop:"run", x:180, mv:3.2, face:-1},
+  {t:"1:30", type:"action", who:"prince", pose:"reach", loop:null},
+  {t:"1:34", type:"voice", id:"V17"},
+  {t:"1:34", type:"action", who:"cindy", pose:"reach", face:1, loop:null},
+  {t:"1:35", type:"action", who:"spare", vis:true, x:800, y:690, mv:0.5, drop:440, rot:200},   // 備用鞋從後台丟出
+  {t:"1:35.5", type:"sfx",   id:"S14"},
+  {t:"1:35.2", type:"action", who:"cindy", x:-220, mv:0.9, pose:"run", loop:"run", face:-1},
+  {t:"1:35.2", type:"action", who:"broom", vis:false},
+  {t:"1:35.2", type:"action", who:"cindy", vis:false},
+  {t:"1:36", type:"action", who:"prince", pose:"run", loop:"run", x:760, mv:0.7, face:-1},
+  {t:"1:37", type:"action", who:"prince", pose:"pickup", loop:null},
+  {t:"1:37.6", type:"action", who:"spare", attach:"prince", anchor:"handR", dx:0, dy:-6, rot:0, mv:0.2},
+  {t:"1:37.6", type:"action", who:"prince", pose:"sniff", loop:"bob"},
+  {t:"1:37.8", type:"camera", cx:760, cy:500, zoom:2.0, mv:0.4},
+  {t:"1:39.2", type:"action", who:"prince", pose:"collapse", loop:"tremble"},
+  {t:"1:39.8", type:"action", who:"prince", pose:"bendback", loop:"tremble", blend:0.25},
+  {t:"1:39.8", type:"camera", cx:800, cy:450, zoom:1.15, mv:0.4},
+  {t:"1:37", type:"action", who:"guardA", x:1150, mv:0.5, loop:"run", loopDur:0.5},
+  {t:"1:37", type:"action", who:"guardB", x:1290, mv:0.5, loop:"run", loopDur:0.5},
+
+  /* ═══ 幕 5　試鞋（1:41–2:12）═══ */
+  {t:"1:41", type:"narr",  id:"N13"},
+  {t:"1:41", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
+  {t:"1:42", type:"voice", id:"V18"},
+  {t:"1:42", type:"action", who:"prince", pose:"fist", loop:null, blend:1.0},  // 慢慢直起腰
+  {t:"1:42", type:"action", who:"guardA", x:700, y:660, mv:0.6, pose:"present", loop:null, face:1},
+  {t:"1:42.4", type:"action", who:"spare", attach:"guardA", anchor:"handR", dx:0, dy:-10, mv:0.3},
+  {t:"1:42.6", type:"action", who:"prince", x:900, mv:0.5, face:-1},
+  {t:"1:42", type:"action", who:"guardB", x:1000, mv:0.6, pose:"horn", loop:"bob"},
+  {t:"1:42.5", type:"sfx",   id:"S15"},
+  {t:"1:44", type:"narr",  id:"N14"},
+  {t:"1:44", type:"action", who:"prince", pose:"stand", loop:null, face:-1},
+  {t:"1:44", type:"action", who:"sis1", vis:true, x:-160, y:680, pose:"walk", loop:"walk", loopDur:0.8},
+  {t:"1:44", type:"action", who:"sis1", x:520, mv:0.8},
+  {t:"1:44", type:"action", who:"sis2", vis:true, x:-160, y:690, pose:"walk", loop:"walk", loopDur:0.8},
+  {t:"1:44", type:"action", who:"sis2", x:360, mv:0.8},
+  {t:"1:44", type:"action", who:"dad", vis:true, x:-160, y:690, pose:"walk", loop:"walk", loopDur:0.8},
+  {t:"1:44", type:"action", who:"dad", x:210, mv:0.8},
+  {t:"1:44.6", type:"action", who:"sis1", pose:"tryShoe", loop:null},
+  {t:"1:44.8", type:"action", who:"spare", attach:"sis1", anchor:"footL", dx:-34, dy:10, rot:0, mv:0.3},
+  {t:"1:44.8", type:"camera", cx:520, cy:640, zoom:1.9, mv:0.4},
+  {t:"1:46", type:"voice", id:"V19"},
+  {t:"1:46", type:"action", who:"sis1", pose:"proud", loop:"bob"},
+  {t:"1:47", type:"action", who:"prince", pose:"shakeHead", loop:"shakeHead", face:-1},
+  {t:"1:47", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
+  {t:"1:47.3", type:"action", who:"guardA", x:640, mv:0.4, pose:"lift", loop:null},
+  {t:"1:47.3", type:"action", who:"guardB", x:420, mv:0.5, pose:"lift", loop:null},
+  {t:"1:48.2", type:"action", who:["guardA","guardB"], loop:"shakeHead"},
+  {t:"1:48.6", type:"action", who:"sis1", pose:"pout", loop:null},
+  {t:"1:50", type:"narr",  id:"N15"},
+  {t:"1:50", type:"action", who:"guardA", x:700, mv:0.5, pose:"present", loop:null},
+  {t:"1:50", type:"action", who:"guardB", x:1000, mv:0.5, pose:"stand", loop:null},
+  {t:"1:50", type:"action", who:"spare", attach:"guardA", anchor:"handR", dx:0, dy:-10, mv:0.3},
+  {t:"1:50", type:"action", who:"sis1", x:300, mv:0.5, pose:"pout", loop:"walk", loopDur:0.5},
+  {t:"1:50.6", type:"action", who:"sis2", x:520, mv:0.6, pose:"elegant", loop:"walk", loopDur:0.6},
+  {t:"1:52", type:"voice", id:"V20"},
+  {t:"1:52.4", type:"action", who:"sis2", pose:"tryShoe", loop:null},
+  {t:"1:52.5", type:"action", who:"spare", attach:"sis2", anchor:"footL", dx:0, dy:4, mv:0.3},
+  {t:"1:53", type:"action", who:"sis2", pose:"elegant", loop:"walk", x:580, mv:0.5, loopDur:0.5},
+  {t:"1:53.5", type:"sfx",   id:"S16"},
+  {t:"1:53.5", type:"action", who:"spare", attach:null, x:700, y:500, mv:0.35, arc:60, rot:-500},  // 彈飛正中王子的臉
+  {t:"1:53.9", type:"action", who:"prince", pose:"hit", loop:"tremble", face:-1},
+  {t:"1:53.7", type:"camera", cx:760, cy:500, zoom:2.0, mv:0.25},
+  {t:"1:54.4", type:"action", who:"spare", x:800, y:690, mv:0.3, rot:-720, arc:0},
+  {t:"1:54.6", type:"action", who:"sis2", pose:"shock", loop:null},
+  {t:"1:55", type:"narr",  id:"N16"},
+  {t:"1:55", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
+  {t:"1:55", type:"action", who:"prince", pose:"stand", loop:null, face:-1},
+  {t:"1:55", type:"action", who:"dad", x:470, mv:0.5, pose:"push", loop:"walk", loopDur:0.5},
+  {t:"1:55.3", type:"action", who:"sis1", x:130, mv:0.4, pose:"shock"},
+  {t:"1:55.3", type:"action", who:"sis2", x:240, mv:0.4, pose:"shock"},
+  {t:"1:55.6", type:"action", who:"dad", x:690, mv:0.5, pose:"walk", face:-1, loop:"walk", loopDur:0.5},
+  {t:"1:55.9", type:"action", who:"dad", pose:"innocent", loop:null, face:-1},
+  {t:"1:55.9", type:"action", who:"pink", vis:true, attach:"dad", anchor:"handR", dx:0, dy:-4, mv:0.01},  // 從西裝內袋掏出螢光粉夾腳拖
+  {t:"1:56", type:"camera", cx:740, cy:610, zoom:2.1, mv:0.3},
+  {t:"1:56.3", type:"action", who:"dad", pose:"swap", loop:null},
+  {t:"1:56.6", type:"action", who:"spare", attach:"dad", anchor:"handL", dx:0, dy:0, mv:0.2},
+  {t:"1:56.6", type:"action", who:"pink", attach:null, x:800, y:690, mv:0.25, rot:0},
+  {t:"1:57.4", type:"action", who:"dad", pose:"innocent", loop:"bob", x:600, mv:0.5, face:1},
+  {t:"1:57.6", type:"action", who:"spare", vis:false},   // 真鞋被收進西裝
+  {t:"1:57.6", type:"action", who:"pink", attach:"prince", anchor:"handR", dx:0, dy:-10, mv:0.3},
+  {t:"1:57.6", type:"action", who:"prince", pose:"inspect", loop:null},
+  {t:"1:58", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
+  {t:"1:58", type:"voice", id:"V21"},
+  {t:"2:00", type:"voice", id:"V22"},
+  {t:"2:00", type:"action", who:"dad", pose:"shrug", loop:"tremble"},
+  {t:"2:01", type:"action", who:"guardA", x:720, mv:0.4, pose:"grab", loop:null},
+  {t:"2:01.2", type:"action", who:"pink", attach:"guardA", anchor:"handR", dx:0, dy:-6, mv:0.2},
+  {t:"2:01.5", type:"action", who:"guardA", pose:"throw", face:1},
+  {t:"2:01.5", type:"action", who:"pink", attach:null, x:1750, y:300, mv:0.6, arc:220, rot:720},
+  {t:"2:02.1", type:"action", who:"pink", vis:false},
+  {t:"2:02.2", type:"action", who:"guardA", face:-1, x:660, mv:0.3, pose:"present", loop:null},
+  {t:"2:02.2", type:"action", who:"dad", pose:"shrug", loop:"tremble", face:1},
+  {t:"2:02.5", type:"action", who:"spare", vis:true, attach:"dad", anchor:"handR", dx:0, dy:-4, mv:0.01},
+  {t:"2:02.8", type:"action", who:"spare", attach:"guardA", anchor:"handR", dx:0, dy:-10, mv:0.3},
+  {t:"2:03", type:"narr",  id:"N17"},
+  {t:"2:03", type:"action", who:"guardA", face:1, x:640, mv:0.3},
+  {t:"2:03", type:"action", who:"cindy", vis:true, x:-180, y:690, footL:"bare", pose:"walk", loop:"walk", loopDur:1.2},
+  {t:"2:03", type:"action", who:"cindy", x:500, mv:1.2},
+  {t:"2:03", type:"action", who:"broom", vis:true, attach:"cindy", anchor:"handR"},
+  {t:"2:03", type:"action", who:["sis1","sis2","dad"], pose:"watch", loop:"bob"},
+  {t:"2:05.5", type:"action", who:"cindy", pose:"puton", loop:null},
+  {t:"2:05.8", type:"action", who:"spare", attach:"cindy", anchor:"footL", dx:0, dy:4, mv:0.3},
+  {t:"2:06", type:"narr",  id:"N18"},
+  {t:"2:06", type:"sfx",   id:"S17"},
+  {t:"2:06", type:"action", who:"cindy", footL:"slip", pose:"happy", loop:"bob"},
+  {t:"2:06", type:"action", who:"spare", vis:false},
+  {t:"2:06", type:"camera", cx:500, cy:610, zoom:1.9, mv:0.4},
+  {t:"2:08", type:"narr",  id:"N19"},
+  {t:"2:08", type:"action", who:"cindy", pose:"showBoot", loop:null},
+  {t:"2:08", type:"action", who:"prince", pose:"avert", loop:null, face:1},
+  {t:"2:08", type:"camera", cx:620, cy:560, zoom:1.6, mv:0.4},
+  {t:"2:12", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
+
+  /* ═══ 幕 6　回馬槍加接舞（2:12–2:34）═══ */
+  {t:"2:12", type:"narr",  id:"N20"},
+  {t:"2:12", type:"sfx",   id:"S18"},
+  {t:"2:12", type:"action", who:"prince", pose:"kneel", face:-1, x:640, mv:0.4, loop:null},
+  {t:"2:12", type:"action", who:"cindy", pose:"accept", loop:"bob", x:420, mv:0.4},
+  {t:"2:12", type:"action", who:["sis1","sis2","dad","guardA","guardB"], pose:"cheer", loop:"bob"},
+  {t:"2:17", type:"action", who:"cindy", pose:"point", loop:null},
+  {t:"2:17", type:"action", who:"prince", pose:"stand", loop:null, face:-1, x:960, mv:0.5},
+  {t:"2:17.2", type:"action", who:"bucketA", vis:true, attach:"prince", anchor:"head", dx:0, dy:6, mv:0.3, drop:260},
+  {t:"2:17.5", type:"sfx",   id:"S19", p:0},
+  {t:"2:17.9", type:"action", who:"basin", vis:true, attach:"prince", anchor:"head", dx:0, dy:-40, mv:0.3, drop:300},
+  {t:"2:18.2", type:"sfx",   id:"S19", p:4},
+  {t:"2:18.6", type:"action", who:"bucketB", vis:true, attach:"prince", anchor:"head", dx:0, dy:-78, mv:0.3, drop:340},
+  {t:"2:18.9", type:"sfx",   id:"S19", p:7},
+  {t:"2:18.9", type:"action", who:"prince", pose:"deadpan", front:true, loop:null},  // 呼應幕 1
+  {t:"2:18.9", type:"camera", cx:960, cy:450, zoom:1.9, mv:0.3},
+  {t:"2:20", type:"narr",  id:"N21"},
+  {t:"2:22", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
+  {t:"2:22", type:"action", who:"prince", pose:"crushed", loop:"tremble", front:false},
+  {t:"2:22", type:"action", who:"guardA", x:820, mv:0.5, pose:"run", loop:"run", loopDur:0.5},
+  {t:"2:22", type:"action", who:"guardB", x:1010, mv:0.42, pose:"run", loop:"run", loopDur:0.42},
+  {t:"2:22.5", type:"action", who:"guardB", pose:"catch", loop:null},       // 乙搶先一步精準接住
+  {t:"2:22.4", type:"action", who:["bucketA","basin","bucketB"], vis:false},  // 水桶散落
+  {t:"2:22.5", type:"action", who:"prince", pose:"caught", loop:null, x:900, mv:0.2},
+  {t:"2:22.5", type:"action", who:"guardA", pose:"fly", loop:"spin", x:1750, y:300, mv:0.8, arc:260}, // 甲被撞飛
+  {t:"2:23.4", type:"action", who:"guardB", pose:"smug", loop:"bob"},
+  {t:"2:24", type:"voice", id:"V23"},
+  {t:"2:25", type:"action", who:"cindy", pose:"evil", front:true, loop:null, x:700, mv:0.3},
+  {t:"2:25", type:"camera", cx:700, cy:470, zoom:2.2, mv:0.25},
+  {t:"2:25.5", type:"action", who:"cindy", pose:"snap", loop:null},
+  {t:"2:25.8", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
+  {t:"2:25.8", type:"action", who:"all", form:"finale", mv:1.0, pose:"run", loop:"run", loopDur:1.0, vis:true, front:true}, // 全班 30 人衝上台
+  {t:"2:26.8", type:"action", who:"all", pose:"stand", loop:"bob", front:true},
+  {t:"2:26", type:"voice", id:"V24"},
+  {t:"2:26.2", type:"action", who:"wolf", pose:"whisper", loop:null},
+  {t:"2:27", type:"voice", id:"V25"},
+  {t:"2:27.2", type:"action", who:"red", pose:"shrug", loop:null},
+  {t:"2:29", type:"narr",  id:"N22"},
+  {t:"2:30", type:"voice", id:"V26"},
+  {t:"2:30", type:"action", who:"cindy", pose:"command", loop:null},
+  {t:"2:30", type:"action", who:"all", pose:"freeze", loop:null},            // 全場定格
+  {t:"2:30", type:"sfx",   id:"S20"},
+  {t:"2:30", type:"camera", cx:800, cy:450, zoom:1.12, mv:0.2},
+  {t:"2:32", type:"sfx",   id:"S21"},
+  {t:"2:32", type:"dance", id:"D2", music:"S22"}                            // 劇本時間在此暫停
+];
+
+/* ───────────────────────── 4. 角色造型表 ───────────────────────── */
+const CAST = {
+  cindy:   {label:"灰姑娘",   color:"#8fd3ff", scale:1.0,  skin:"#f8d6bb", hair:"#4a3327"},
+  dad:     {label:"繼爸",     color:"#ffd166", scale:1.12, skin:"#e2b48c", hair:"#222"},
+  sis1:    {label:"大姊",     color:"#ff9f43", scale:1.1,  skin:"#f0c8a0", hair:"#c0512b", footScale:1.9},
+  sis2:    {label:"二姊",     color:"#ff9ed2", scale:1.02, skin:"#f7d6c0", hair:"#f6d76b"},
+  fairy:   {label:"仙女教母", color:"#fff3b0", scale:1.08, skin:"#f9dcc8", hair:"#fff6d8"},
+  prince:  {label:"王子",     color:"#c3b1ff", scale:1.08, skin:"#f2cfae", hair:"#2b2233"},
+  guardA:  {label:"侍衛甲",   color:"#b8c0cc", scale:1.05, skin:"#e9c9a8", hair:"#777"},
+  guardB:  {label:"侍衛乙",   color:"#9be7c4", scale:1.05, skin:"#e9c9a8", hair:"#777"},
+  red:     {label:"小紅帽",   color:"#ff6b6b", scale:0.95, skin:"#f8d6bb", hair:"#5a3b28"},
+  wolf:    {label:"大野狼",   color:"#b0bec5", scale:1.12, skin:"#8e99a6", hair:"#5d6672"},
+  teller:  {label:"說書人",   color:"#d9c7a8", scale:0.92, skin:"#eccdb0", hair:"#dddddd"}
+};
+// 3 位舞者 + 17 位同學（結尾全班共 30 人）
+for (const [n,c] of [["d1","#4dd0e1"],["d2","#aed581"],["d3","#ffb74d"]]) CAST[n] = {label:"舞者", color:c, scale:0.98, skin:"#f0c8a0", hair:"#3b2f2f", dancer:true, tint:c};
+const CROWD = []; for (let i=1;i<=17;i++) CROWD.push("c"+String(i).padStart(2,"0"));
+const PALETTE = ["#ef5350","#ab47bc","#5c6bc0","#29b6f6","#26a69a","#9ccc65","#ffa726","#8d6e63","#ec407a","#7e57c2","#42a5f5","#66bb6a","#ffca28","#ff7043","#26c6da","#d4e157","#78909c"];
+CROWD.forEach((n,i)=>{ CAST[n] = {label:"同學", color:"#cfd8dc", scale:0.9 + (i%3)*0.04, skin:["#f8d6bb","#e9c9a8","#d9a67c"][i%3], hair:["#2b2233","#5a3b28","#7a4a2a","#111"][i%4], dancer:true, tint:PALETTE[i%PALETTE.length]}; });
+const ACTORS = Object.keys(CAST);
+const DANCERS1 = ["cindy","prince","d1","d2","d3"];
+
+/* ───────────────────────── 5. 隊形（位置表） ───────────────────────── */
+const FORMATIONS = {
+  // 舞會小組舞：5 位舞者
+  ball: { d1:{x:430,y:620,face:1}, d2:{x:800,y:600,face:1}, d3:{x:1170,y:620,face:-1},
+          cindy:{x:660,y:690,face:1}, prince:{x:940,y:690,face:-1} },
+  // 側幕待命
+  wings: { d1:{x:-200,y:640}, d2:{x:-240,y:660}, d3:{x:-280,y:680} },
+  // 結尾全班 30 人：前排 15、後排 15
+  finale: (()=>{ const front=["sis1","dad","sis2","guardA","fairy","wolf","red","cindy","prince","guardB","d1","d2","d3","c01","c02"];
+    const f={}, b={}; front.forEach((n,i)=>f[n]={x:130+i*95,y:690,face:i<6?1:-1});
+    CROWD.slice(2).forEach((n,i)=>b[n]={x:160+i*91,y:606,face:i<7?1:-1}); return Object.assign(f,b); })()
+};
+
+/* ───────────────────────── 6. 初始狀態 ───────────────────────── */
+const INIT = {};
+ACTORS.forEach(n=>{ INIT[n] = {x:-300,y:690,face:1,vis:false,pose:"stand",loop:null,front:false,
+  costume:n==="cindy"?"rags":null, footL:"boot", footR:"boot", scale:CAST[n].scale}; });
+INIT.teller = {x:1500,y:650,face:-1,vis:true,pose:"read",loop:"read",front:false,costume:null,footL:"boot",footR:"boot",scale:CAST.teller.scale};
+INIT.guardB.face=-1;
+const PROPS = {
+  broom:   {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  can:     {layer:"back",  init:{x:430,y:690,rot:0,vis:true, attach:null,anchor:null,dx:0,dy:0}},
+  p1:{layer:"back",init:{x:430,y:660,rot:0,vis:true,attach:null,anchor:null,dx:0,dy:0}},
+  p2:{layer:"back",init:{x:436,y:664,rot:0,vis:true,attach:null,anchor:null,dx:0,dy:0}},
+  p3:{layer:"back",init:{x:424,y:656,rot:0,vis:true,attach:null,anchor:null,dx:0,dy:0}},
+  p4:{layer:"back",init:{x:432,y:668,rot:0,vis:true,attach:null,anchor:null,dx:0,dy:0}},
+  p5:{layer:"back",init:{x:428,y:652,rot:0,vis:true,attach:null,anchor:null,dx:0,dy:0}},
+  p6:{layer:"back",init:{x:438,y:658,rot:0,vis:true,attach:null,anchor:null,dx:0,dy:0}},
+  bucketC: {layer:"back",  init:{x:110,y:690,rot:0,vis:true, attach:null,anchor:null,dx:0,dy:0}},
+  basin:   {layer:"back",  init:{x:60, y:690,rot:0,vis:true, attach:null,anchor:null,dx:0,dy:0}},
+  box:     {layer:"back",  init:{x:1060,y:690,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  frame:   {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  bagdress:{layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  slip:    {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  spare:   {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  pink:    {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  horn:    {layer:"front", init:{x:0,y:0,rot:0,vis:true, attach:"guardB",anchor:"handL",dx:0,dy:-4}},
+  basket:  {layer:"front", init:{x:0,y:0,rot:0,vis:true, attach:"red",anchor:"handR",dx:0,dy:6}},
+  book:    {layer:"front", init:{x:0,y:0,rot:0,vis:true, attach:"teller",anchor:"handR",dx:-6,dy:2}},
+  bucketA: {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
+  bucketB: {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}}
+};
+const PROP_NAMES = Object.keys(PROPS);
+
+/* ───────────────────────── 7. 姿勢表 ─────────────────────────
+   armL/armR/legL/legR = 向外抬的角度；lean = 身體傾斜；tilt = 頭；bdy = 身體下沉 */
+const P = (o)=>Object.assign({armL:0,armR:0,legL:0,legR:0,lean:0,tilt:0,bdy:0,sqx:1,sqy:1,eyes:"open",mouth:"smile"},o);
+const POSES = {
+  stand:P({}), sleep:P({lean:52,armL:70,armR:70,tilt:22,bdy:14,eyes:"closed",mouth:"none"}),
+  startled:P({armL:150,armR:150,bdy:-16,eyes:"wide",mouth:"open"}),
+  sweep:P({lean:14,armL:42,armR:58,mouth:"flat"}), boss:P({lean:-4,eyes:"open",mouth:"frown"}),
+  shades:P({armR:152,tilt:6,mouth:"frown"}),
+  photo:P({armR:165,legR:12,tilt:-8,eyes:"happy"}), photo1:P({armL:150,legL:15,lean:6,eyes:"happy"}),
+  photo2:P({armR:122,tilt:12,legR:10,eyes:"closed"}),
+  demand:P({armR:96,lean:6,eyes:"angry",mouth:"open"}),
+  deadpan:P({eyes:"flat",mouth:"flat"}), grab:P({armL:70,armR:70,lean:26,mouth:"flat"}),
+  throw:P({armR:172,armL:30,lean:-10,eyes:"angry",mouth:"open"}),
+  walk:P({}), pick:P({lean:48,armR:62,bdy:20,mouth:"flat"}),
+  toss:P({armR:165,lean:-16,eyes:"happy"}), pant:P({lean:32,armL:30,armR:30,bdy:14,eyes:"closed",mouth:"open"}),
+  deny:P({armL:132,armR:132,eyes:"shift",mouth:"open"}), lookDown:P({tilt:26,lean:10,mouth:"flat"}),
+  cry:P({eyes:"sad",mouth:"wail"}), elegant:P({armL:30,armR:100,tilt:-6,eyes:"closed"}),
+  mosquito:P({armR:152,lean:5,mouth:"o"}), clap:P({armL:88,armR:88,lean:8,eyes:"angry",mouth:"flat"}),
+  huh:P({tilt:18,eyes:"wide",mouth:"o"}), wiggle:P({armL:62,armR:62,eyes:"happy"}),
+  pull:P({armL:60,armR:60,lean:22,mouth:"o"}), disgust:P({lean:-12,armL:20,armR:20,tilt:-10,eyes:"flat",mouth:"frown"}),
+  look:P({armR:122,mouth:"flat"}), twirl:P({armL:122,armR:122,eyes:"happy"}),
+  showFoot:P({legL:36,armL:20,eyes:"happy"}), shrug:P({armL:56,armR:56,tilt:10,eyes:"worried",mouth:"flat"}),
+  twelve:P({armL:166,armR:166}), flourish:P({armR:142,armL:20,lean:-14,eyes:"happy"}),
+  slowmo:P({lean:10,armL:30,armR:30,eyes:"wide",mouth:"o"}), turnLook:P({tilt:-20,mouth:"flat"}),
+  cheer:P({armL:166,armR:166,eyes:"happy",mouth:"open"}), freeze:P({armL:122,armR:40,legL:16,lean:-6,eyes:"happy"}),
+  hurry:P({armL:60,armR:60,lean:10,eyes:"worried",mouth:"flat"}), shock:P({armL:42,armR:42,lean:-10,eyes:"wide",mouth:"open"}),
+  drive:P({armL:82,armR:82,lean:14,mouth:"flat"}), confused:P({tilt:22,armR:60,mouth:"o"}),
+  loud:P({armL:152,armR:152,eyes:"wide",mouth:"open"}), flee:P({lean:18,armL:122,armR:122,eyes:"wide",mouth:"open"}),
+  reach:P({armR:162,lean:10,eyes:"wide",mouth:"open"}), pickup:P({lean:50,armR:62,bdy:22,mouth:"flat"}),
+  sniff:P({armR:136,tilt:12,eyes:"closed"}), collapse:P({armR:136,eyes:"stun",mouth:"grit"}),
+  bendback:P({lean:-78,armL:40,armR:40,eyes:"stun",mouth:"grit"}), fist:P({armR:172,lean:-6,eyes:"angry",mouth:"open"}),
+  horn:P({armL:102,armR:102,eyes:"closed",mouth:"flat"}), tryShoe:P({lean:-14,legL:52,armL:40,armR:40,bdy:6}),
+  proud:P({armR:100,legL:52,tilt:8,eyes:"happy"}), pout:P({armL:40,armR:40,tilt:-10,eyes:"angry",mouth:"frown"}),
+  shakeHead:P({eyes:"closed",mouth:"flat"}), lift:P({armL:82,armR:82,lean:12,eyes:"flat",mouth:"flat"}),
+  watch:P({armL:20,armR:20,mouth:"o"}), push:P({armL:80,armR:80,lean:8,eyes:"angry",mouth:"flat"}),
+  swap:P({lean:48,armR:72,armL:60,bdy:18,eyes:"shift",mouth:"flat"}),
+  innocent:P({armL:22,armR:22,tilt:10,eyes:"shift"}), inspect:P({armR:122,tilt:14,eyes:"flat",mouth:"flat"}),
+  present:P({armL:86,armR:86,lean:10,eyes:"flat",mouth:"flat"}), happy:P({armL:142,armR:142,eyes:"happy"}),
+  puton:P({lean:30,legL:30,armL:50,armR:50,bdy:16,mouth:"flat"}),
+  showBoot:P({legR:72,lean:-8,armL:30,armR:30,eyes:"happy"}), avert:P({tilt:-22,lean:-6,eyes:"closed",mouth:"flat"}),
+  kneel:P({bdy:42,legL:78,armR:112,eyes:"happy"}), accept:P({armR:96,tilt:-8,eyes:"closed"}),
+  point:P({armR:102,lean:4,eyes:"evil",mouth:"evil"}), crushed:P({sqy:0.45,eyes:"stun",mouth:"flat"}),
+  caught:P({sqy:0.62,lean:24,eyes:"stun",mouth:"flat"}), fly:P({lean:-60,armL:140,armR:140,eyes:"wide",mouth:"open"}),
+  catch:P({armL:90,armR:90,lean:16,eyes:"happy"}), smug:P({armL:36,armR:36,tilt:10,eyes:"happy"}),
+  evil:P({armL:30,armR:30,eyes:"evil",mouth:"evil"}), snap:P({armR:162,lean:-6,eyes:"evil",mouth:"evil"}),
+  whisper:P({armR:142,tilt:12,mouth:"o"}), command:P({armR:176,lean:-8,eyes:"angry",mouth:"open"}),
+  read:P({armL:60,armR:60,lean:10,eyes:"closed",mouth:"flat"}), hit:P({lean:-22,tilt:-18,eyes:"stun",mouth:"grit"}),
+  run:P({lean:12,eyes:"wide",mouth:"open"})
+};
+
+/* ───────────────────────── 8. 循環動作（loop） ───────────────────────── */
+const LOOPS = {
+  bob:      (s,l)=>{ s.dy += Math.sin(l*2.4+s.seed)*2.5; },
+  snore:    (s,l)=>{ s.dy += Math.sin(l*1.7)*4; s.tilt += Math.sin(l*1.7)*3; },
+  sweep:    (s,l)=>{ s.armR += Math.sin(l*7)*22; s.armL += Math.sin(l*7)*14; s.lean += Math.sin(l*7)*3; },
+  sweepFast:(s,l)=>{ s.armR += Math.sin(l*19)*30; s.armL += Math.sin(l*19)*20; s.lean += Math.sin(l*19)*4; s.x += Math.sin(l*3.1)*34; s.dy -= Math.abs(Math.sin(l*19))*4; },
+  walk:     (s,l)=>{ const k=Math.sin(l*9); s.legL+=k*26; s.legR-=k*26; s.armL-=k*18; s.armR+=k*18; s.dy-=Math.abs(k)*4; },
+  limp:     (s,l)=>{ const ph=(l*1.9)%1, side=Math.floor(l*1.9)%2; // 啪咚、啪咚：一腳輕一腳重
+                     if(ph<0.35){ s.legL += 34*(side?1:-1)*Math.sin(ph/0.35*Math.PI); s.dy -= 12*Math.sin(ph/0.35*Math.PI); }
+                     else { s.legR += 22*Math.sin((ph-0.35)/0.65*Math.PI); s.dy += (side?7:-3)*Math.sin((ph-0.35)/0.65*Math.PI); s.lean += (side?6:-4)*Math.sin((ph-0.35)/0.65*Math.PI); } },
+  run:      (s,l)=>{ const k=Math.sin(l*17); s.legL+=k*40; s.legR-=k*40; s.armL-=k*34; s.armR+=k*34; s.lean+=10; s.dy-=Math.abs(k)*9; },
+  wiggle:   (s,l)=>{ s.lean += Math.sin(l*11)*11; s.dy -= Math.abs(Math.sin(l*11))*5; s.armL += Math.sin(l*11)*20; s.armR -= Math.sin(l*11)*20; },
+  shake:    (s,l)=>{ s.armL += Math.sin(l*32)*22; s.armR += Math.sin(l*32+1.3)*22; s.tilt += Math.sin(l*32)*4; s.dy += Math.sin(l*32)*2; },
+  cry:      (s,l)=>{ s.dy += Math.sin(l*15)*3; s.armL += 112+Math.sin(l*15)*8; s.armR += 112-Math.sin(l*15)*8; s.tilt += Math.sin(l*15)*3; },
+  pant:     (s,l)=>{ s.bdy += Math.sin(l*9)*4; s.lean += Math.sin(l*9)*3; },
+  tremble:  (s,l)=>{ s.x += Math.sin(l*44)*2.2; s.tilt += Math.sin(l*44)*1.5; },
+  chase:    (s,l)=>{ s.armR += Math.sin(l*13)*30; s.tilt += Math.sin(l*13)*10; s.x += Math.sin(l*6)*14; },
+  twirl:    (s,l)=>{ s.sqx = Math.cos(l*9); s.dy -= Math.abs(Math.sin(l*9))*10; },
+  sway:     (s,l)=>{ s.lean += Math.sin(l*1.6)*4; s.dy += Math.sin(l*1.6)*3; },
+  drive:    (s,l)=>{ s.armL += Math.sin(l*8)*10; s.armR += Math.cos(l*8)*10; s.tilt += Math.sin(l*8)*4; },
+  shakeHead:(s,l)=>{ s.tilt += Math.sin(l*10)*14; },
+  spin:     (s,l)=>{ s.rot = l*720; },
+  read:     (s,l)=>{ s.tilt += Math.sin(l*1.3)*3; },
+  dance:    (s,l)=>{ const k=Math.sin(l*6.5+s.seed), k2=Math.cos(l*6.5+s.seed);
+                     s.armL = 96+k*46; s.armR = 96+k2*46; s.legL = k*16; s.legR = -k*16;
+                     s.dy -= Math.abs(Math.sin(l*3.25+s.seed))*12; s.lean += k*5; s.tilt += k2*5; }
+};
+
+/* ───────────────────────── 9. 工具 ───────────────────────── */
+const SVGNS="http://www.w3.org/2000/svg";
+const $=id=>document.getElementById(id);
+const svg=$("svg");
+function el(tag,attrs,parent){ const e=document.createElementNS(SVGNS,tag); if(attrs) for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+const clamp01=v=>v<0?0:v>1?1:v;
+const lerp=(a,b,k)=>a+(b-a)*k;
+const ease=k=>k*k*(3-2*k);
+const sec=s=>{ const m=String(s).split(":"); return (+m[0])*60 + parseFloat(m[1]); };
+const fmt=t=>{ t=Math.max(0,t); const m=Math.floor(t/60), x=Math.floor(t%60); return m+":"+String(x).padStart(2,"0"); };
+function rnd(seed){ let x=Math.sin(seed*127.1+311.7)*43758.5453; return x-Math.floor(x); }
+
+/* ───────────────────────── 10. 建立舞台 ───────────────────────── */
+const L = {};   // 圖層
+["bg","backProps","actors","frontProps","fx","lights"].forEach(n=>L[n]=el("g",{id:"L_"+n},svg));
+L.bg.innerHTML = `
+  <defs>
+    <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2140"/><stop offset="1" stop-color="#4a3566"/></linearGradient>
+    <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a3c"/><stop offset="1" stop-color="#5e3a26"/></linearGradient>
+    <radialGradient id="gSpot" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gHoly" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fffbe0" stop-opacity=".95"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#gWall)"/>
+  <!-- 舞台後方：走錯棚通道 -->
+  <rect x="520" y="150" width="560" height="330" rx="14" fill="#1c1630"/>
+  <rect x="520" y="150" width="560" height="330" rx="14" fill="none" stroke="#6b5a8c" stroke-width="6"/>
+  <path d="M520 150 q140 -70 280 0 q140 -70 280 0" fill="#7a2e3c" stroke="#4a1a24" stroke-width="4"/>
+  <rect x="560" y="240" width="480" height="240" fill="#120e20" opacity=".7"/>
+  <!-- 地板 -->
+  <path d="M0 520 L1600 520 L1600 900 L0 900 Z" fill="url(#gFloor)"/>
+  <path d="M0 520 L1600 520" stroke="#3b2416" stroke-width="6"/>
+  <g stroke="#000" stroke-opacity=".12" stroke-width="3">
+    <path d="M0 600 H1600 M0 690 H1600 M0 790 H1600"/><path d="M200 520 L80 900 M520 520 L460 900 M800 520 L800 900 M1080 520 L1140 900 M1400 520 L1520 900"/>
+  </g>
+  <!-- 舞台左：灰姑娘的家（牆面與窗） -->
+  <g>
+    <rect x="40" y="200" width="330" height="300" rx="10" fill="#5b4a6e" stroke="#2f2540" stroke-width="5"/>
+    <rect x="90" y="250" width="130" height="130" rx="8" fill="#9fd8ff" stroke="#2f2540" stroke-width="6"/>
+    <path d="M155 250 V380 M90 315 H220" stroke="#2f2540" stroke-width="5"/>
+    <rect x="270" y="300" width="70" height="120" rx="6" fill="#7a5a3c" stroke="#2f2540" stroke-width="5"/>
+    <circle cx="320" cy="362" r="6" fill="#ffd166"/>
+    <path d="M40 500 h330" stroke="#2f2540" stroke-width="6"/>
+  </g>
+  <!-- 舞台右：說書人位置（書架） -->
+  <g>
+    <rect x="1250" y="230" width="300" height="270" rx="10" fill="#5b4a6e" stroke="#2f2540" stroke-width="5"/>
+    <g fill="#c9a227"><rect x="1275" y="255" width="250" height="10"/><rect x="1275" y="335" width="250" height="10"/><rect x="1275" y="415" width="250" height="10"/></g>
+    <g fill="#b5533c"><rect x="1290" y="275" width="18" height="60"/><rect x="1330" y="285" width="14" height="50"/></g>
+    <g fill="#3c7a8c"><rect x="1370" y="270" width="20" height="65"/><rect x="1420" y="280" width="16" height="55"/></g>
+    <g fill="#7a9a4a"><rect x="1300" y="355" width="22" height="60"/><rect x="1390" y="350" width="18" height="65"/></g>
+    <g fill="#8c5aa8"><rect x="1450" y="360" width="20" height="55"/><rect x="1350" y="430" width="24" height="60"/></g>
+  </g>
+  <!-- 側幕布 -->
+  <path d="M0 0 H150 Q120 450 160 900 H0 Z" fill="#6a1f2c"/><path d="M1600 0 H1450 Q1480 450 1440 900 H1600 Z" fill="#6a1f2c"/>
+  <path d="M0 0 H1600 V70 Q800 130 0 70 Z" fill="#7a2533"/>`;
+
+/* ── 角色繪製 ── */
+const ARM=56, LEG=62, SH={L:[-24,-152],R:[24,-152]}, HIP={L:[-13,-84],R:[13,-84]}, HEADC=[0,-198];
+const drawArm = (sleeve,skin)=>`<path d="M0 0 L0 30" stroke="${sleeve}" stroke-width="15" stroke-linecap="round"/><path d="M0 30 L0 ${ARM}" stroke="${skin}" stroke-width="11" stroke-linecap="round"/><circle cx="0" cy="${ARM}" r="8.5" fill="${skin}"/>`;
+const drawLeg = (c)=>`<path d="M0 0 L0 ${LEG}" stroke="${c.leg||c.skin}" stroke-width="15" stroke-linecap="round"/><g class="foot" transform="translate(0,${LEG})"></g>`;
+const FOOT = {
+  boot:  (c)=>`<path d="M-13 -12 h24 q14 0 14 12 v6 h-38 z" fill="#5b4636"/><path d="M-13 -12 h38" stroke="#3a2c22" stroke-width="3"/>`,
+  slip:  (c)=>`<path d="M-15 6 q0 -12 18 -12 q16 0 16 12 z" fill="#bfe9ff" stroke="#5aa9d6" stroke-width="2.5"/><path d="M-4 -5 L8 -22 L18 -5" fill="none" stroke="#5aa9d6" stroke-width="4" stroke-linecap="round"/><circle cx="8" cy="-22" r="3.5" fill="#fff"/>`,
+  pink:  (c)=>`<path d="M-15 6 q0 -12 18 -12 q16 0 16 12 z" fill="#ff3df0" stroke="#b3009a" stroke-width="2.5"/><path d="M-4 -5 L8 -22 L18 -5" fill="none" stroke="#b3009a" stroke-width="4" stroke-linecap="round"/>`,
+  bare:  (c)=>`<ellipse cx="5" cy="0" rx="15" ry="7" fill="${c.skin}"/>`
+};
+function faceSVG(c,eyes,mouth,front){
+  const ox = front?0:9; const E=(x,y,g)=>`<g transform="translate(${ox+x},${y})">${g}</g>`;
+  const pup=`<ellipse rx="5" ry="7" fill="#222"/><circle cx="1.6" cy="-2.6" r="1.9" fill="#fff"/>`;
+  let e="";
+  switch(eyes){
+    case "closed": e=E(-13,-3,`<path d="M-7 0 q7 7 14 0" fill="none" stroke="#222" stroke-width="3.4" stroke-linecap="round"/>`)+E(13,-3,`<path d="M-7 0 q7 7 14 0" fill="none" stroke="#222" stroke-width="3.4" stroke-linecap="round"/>`); break;
+    case "wide":   e=E(-13,-4,`<circle r="9.5" fill="#fff" stroke="#222" stroke-width="2"/><circle r="3.6" fill="#222"/>`)+E(13,-4,`<circle r="9.5" fill="#fff" stroke="#222" stroke-width="2"/><circle r="3.6" fill="#222"/>`); break;
+    case "flat":   e=E(-13,-4,`<path d="M-8 -3 H8" stroke="#222" stroke-width="4" stroke-linecap="round"/><circle cy="2" r="3" fill="#222"/>`)+E(13,-4,`<path d="M-8 -3 H8" stroke="#222" stroke-width="4" stroke-linecap="round"/><circle cy="2" r="3" fill="#222"/>`); break;
+    case "happy":  e=E(-13,-2,`<path d="M-7 3 q7 -9 14 0" fill="none" stroke="#222" stroke-width="3.6" stroke-linecap="round"/>`)+E(13,-2,`<path d="M-7 3 q7 -9 14 0" fill="none" stroke="#222" stroke-width="3.6" stroke-linecap="round"/>`); break;
+    case "angry":  e=E(-13,-4,`<path d="M-8 -7 L8 -2" stroke="#222" stroke-width="3.6" stroke-linecap="round"/><circle cy="1" r="4" fill="#222"/>`)+E(13,-4,`<path d="M8 -7 L-8 -2" stroke="#222" stroke-width="3.6" stroke-linecap="round"/><circle cy="1" r="4" fill="#222"/>`); break;
+    case "evil":   e=E(-13,-4,`<path d="M-8 -6 L8 -1" stroke="#222" stroke-width="3.8" stroke-linecap="round"/><path d="M-6 2 q6 -5 12 0 q-6 4 -12 0z" fill="#222"/>`)+E(13,-4,`<path d="M8 -6 L-8 -1" stroke="#222" stroke-width="3.8" stroke-linecap="round"/><path d="M-6 2 q6 -5 12 0 q-6 4 -12 0z" fill="#222"/>`); break;
+    case "sad":    e=E(-13,-4,`<path d="M-7 -2 q7 -6 14 0" fill="none" stroke="#222" stroke-width="3.4" stroke-linecap="round"/><path d="M-9 4 q4 8 0 12" fill="none" stroke="#6ec6ff" stroke-width="3.4" stroke-linecap="round"/>`)+E(13,-4,`<path d="M-7 -2 q7 -6 14 0" fill="none" stroke="#222" stroke-width="3.4" stroke-linecap="round"/><path d="M9 4 q-4 8 0 12" fill="none" stroke="#6ec6ff" stroke-width="3.4" stroke-linecap="round"/>`); break;
+    case "worried":e=E(-13,-4,`<path d="M-8 3 L8 -3" stroke="#222" stroke-width="3" stroke-linecap="round"/><circle cy="2" r="4" fill="#222"/>`)+E(13,-4,`<path d="M8 3 L-8 -3" stroke="#222" stroke-width="3" stroke-linecap="round"/><circle cy="2" r="4" fill="#222"/>`); break;
+    case "stun":   e=E(-13,-4,`<circle r="9" fill="#fff" stroke="#222" stroke-width="2"/><circle r="1.8" fill="#222"/>`)+E(13,-4,`<circle r="9" fill="#fff" stroke="#222" stroke-width="2"/><circle r="1.8" fill="#222"/>`); break;
+    case "shift":  e=E(-13,-4,`<ellipse rx="6" ry="6.5" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="3" r="2.8" fill="#222"/>`)+E(13,-4,`<ellipse rx="6" ry="6.5" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="3" r="2.8" fill="#222"/>`); break;
+    default:       e=E(-13,-4,pup)+E(13,-4,pup);
+  }
+  let m=""; const M=(g)=>`<g transform="translate(${ox},15)">${g}</g>`;
+  switch(mouth){
+    case "none": m=""; break;
+    case "flat": m=M(`<path d="M-8 0 H8" stroke="#7a3b2e" stroke-width="3.4" stroke-linecap="round"/>`); break;
+    case "open": m=M(`<ellipse rx="7" ry="8" fill="#7a2b2b"/>`); break;
+    case "o":    m=M(`<ellipse rx="4.5" ry="5.5" fill="#7a2b2b"/>`); break;
+    case "frown":m=M(`<path d="M-8 4 q8 -8 16 0" fill="none" stroke="#7a3b2e" stroke-width="3.4" stroke-linecap="round"/>`); break;
+    case "grit": m=M(`<rect x="-10" y="-5" width="20" height="10" rx="3" fill="#fff" stroke="#7a3b2e" stroke-width="2"/><path d="M-10 0 H10 M-4 -5 V5 M4 -5 V5" stroke="#7a3b2e" stroke-width="1.6"/>`); break;
+    case "evil": m=M(`<path d="M-12 -3 q12 12 24 0 q-12 4 -24 0z" fill="#fff" stroke="#7a3b2e" stroke-width="2.2"/>`); break;
+    case "wail": m=M(`<path d="M-11 4 q11 -14 22 0 q-11 10 -22 0z" fill="#7a2b2b"/>`); break;
+    default:     m=M(`<path d="M-8 -2 q8 8 16 0" fill="none" stroke="#7a3b2e" stroke-width="3.4" stroke-linecap="round"/>`);
+  }
+  const cheek = front?`<circle cx="-21" cy="8" r="6" fill="#ff9e9e" opacity=".5"/><circle cx="21" cy="8" r="6" fill="#ff9e9e" opacity=".5"/>`:"";
+  return e+cheek+m;
+}
+const TORSO = (fill)=>`<rect x="-28" y="-178" width="56" height="100" rx="16" fill="${fill}"/>`;
+const SKIRT = (fill,extra="")=>`<path d="M-30 -104 L30 -104 L54 -20 q-54 16 -108 0 z" fill="${fill}"/>`+extra;
+
+// 各角色的造型（back / body / head）
+const STYLE = {
+  cindy:(c,s)=>({
+    body: s.costume==="bag"
+      ? TORSO("#16161c")+SKIRT("#16161c",`<path d="M-30 -104 L30 -104" stroke="#3a3a48" stroke-width="5"/><g fill="#fff">${[[-20,-70],[8,-52],[26,-84],[-34,-40],[18,-28],[-8,-34],[36,-44]].map(p=>`<path d="M${p[0]} ${p[1]} l3 7 l7 1 l-5 5 l1 7 l-6 -4 l-6 4 l1 -7 l-5 -5 l7 -1z"/>`).join("")}</g><path d="M-16 -178 q16 14 32 0" fill="none" stroke="#fff" stroke-width="4"/>`)
+      : TORSO("#8a7462")+SKIRT("#8a7462",`<path d="M-22 -92 L22 -92 L30 -30 q-30 10 -60 0 z" fill="#f3ede2"/><path d="M-22 -92 L-14 -176 M22 -92 L14 -176" stroke="#f3ede2" stroke-width="5"/><rect x="-34" y="-64" width="14" height="14" fill="#b5533c"/><rect x="20" y="-46" width="14" height="14" fill="#3c7a8c"/>`),
+    head: s.costume==="bag"
+      ? `<circle cx="-14" cy="-34" r="16" fill="${c.hair}"/><circle r="34" fill="${c.skin}"/><path d="M-34 -6 q6 -40 38 -36 q30 2 30 30 q-20 -18 -44 -10 q-16 6 -24 16z" fill="${c.hair}"/><path d="M-8 -36 l6 -14 l6 12 l12 -8 l-4 14" fill="#8fd3ff"/>`
+      : `<circle cx="-14" cy="-34" r="16" fill="${c.hair}"/><circle r="34" fill="${c.skin}"/><path d="M-34 -6 q6 -40 38 -36 q30 2 30 30 q-20 -18 -44 -10 q-16 6 -24 16z" fill="${c.hair}"/>`,
+    arm:"#8a7462"}),
+  dad:()=>({ body: TORSO("#27324a")+`<path d="M-10 -178 L0 -150 L10 -178 Z" fill="#fff"/><path d="M-4 -172 h8 l3 34 l-7 8 l-7 -8z" fill="#b3261e"/><path d="M-28 -150 L-6 -178 M28 -150 L6 -178" stroke="#1a2236" stroke-width="6"/><path d="M-22 -150 q22 26 44 0" fill="none" stroke="#ffd54a" stroke-width="6" stroke-dasharray="5 3"/><circle cx="0" cy="-126" r="7" fill="#ffd54a"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-34 -8 q4 -36 34 -36 q32 0 34 34 q-14 -16 -34 -14 q-22 0 -34 16z" fill="#222"/><g transform="translate(9,-4)"><rect x="-30" y="-9" width="28" height="17" rx="5" fill="#111"/><rect x="2" y="-9" width="28" height="17" rx="5" fill="#111"/><path d="M-2 -3 H2" stroke="#111" stroke-width="4"/><path d="M-24 -4 l8 8 M-12 -4 l8 8 M8 -4 l8 8 M20 -4 l8 8" stroke="#555" stroke-width="2"/></g>`,
+    arm:"#27324a"}),
+  sis1:()=>({ body: TORSO("#f2c14e")+SKIRT("#f2c14e",`<g fill="#5a3418">${[[-22,-84],[-4,-70],[18,-88],[-30,-56],[4,-48],[28,-58],[-12,-30],[14,-26],[36,-34],[-38,-34]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="6" ry="4.5"/>`).join("")}</g><path d="M-30 -104 L30 -104" stroke="#5a3418" stroke-width="6"/>`),
+    head:`<g fill="#c0512b"><circle cx="-30" cy="-18" r="26"/><circle cx="0" cy="-42" r="28"/><circle cx="30" cy="-20" r="26"/><circle cx="-38" cy="8" r="20"/><circle cx="38" cy="8" r="20"/></g><circle r="34" fill="SKIN"/><g fill="#e0683c"><circle cx="-22" cy="-30" r="16"/><circle cx="6" cy="-40" r="18"/><circle cx="26" cy="-24" r="16"/></g><path d="M9 15 q7 5 14 0" fill="none" stroke="#c2185b" stroke-width="5" stroke-linecap="round"/>`,
+    arm:"#f2c14e"}),
+  sis2:()=>({ body: TORSO("#ff9ed2")+SKIRT("#ff9ed2",`<path d="M-54 -20 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0" fill="none" stroke="#fff" stroke-width="6"/><path d="M-14 -178 q14 14 28 0" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="1 7" stroke-linecap="round"/>`),
+    head:`<path d="M-36 -6 q0 -40 36 -40 q36 0 36 40 v58 q-10 12 -20 0 v-40 q-32 10 -52 -18z" fill="#f6d76b"/><circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -38 36 -36 q30 2 32 30 q-22 -20 -46 -10 q-14 6 -22 16z" fill="#f6d76b"/><circle cx="-36" cy="30" r="13" fill="#f6d76b"/><circle cx="36" cy="30" r="13" fill="#f6d76b"/>`,
+    arm:"#ff9ed2"}),
+  fairy:()=>({ back:`<g opacity=".85" fill="#e8f6ff" stroke="#9ad0f5" stroke-width="3"><ellipse cx="-52" cy="-150" rx="52" ry="34" transform="rotate(-24 -52 -150)"/><ellipse cx="52" cy="-150" rx="52" ry="34" transform="rotate(24 52 -150)"/><ellipse cx="-44" cy="-104" rx="34" ry="22" transform="rotate(20 -44 -104)"/><ellipse cx="44" cy="-104" rx="34" ry="22" transform="rotate(-20 44 -104)"/></g>`,
+    body: TORSO("#fffdf2")+SKIRT("#fffdf2",`<path d="M-54 -20 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0" fill="none" stroke="#f2c94c" stroke-width="6"/><path d="M-30 -104 L30 -104" stroke="#f2c94c" stroke-width="8"/><path d="M0 -178 v74" stroke="#f2c94c" stroke-width="5"/>`),
+    head:`<path d="M-36 -6 q0 -40 36 -40 q36 0 36 40 v40 q-8 10 -18 0 v-30 q-30 10 -54 -10z" fill="#fff6d8"/><circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -38 36 -36 q30 2 32 30 q-22 -20 -46 -10 q-14 6 -22 16z" fill="#fff6d8"/><path d="M-24 -32 l6 -26 l10 16 l8 -22 l8 22 l10 -16 l6 26 z" fill="#f2c94c" stroke="#b8860b" stroke-width="2.5"/><circle cx="0" cy="-34" r="4" fill="#ff6b6b"/>`,
+    arm:"#fffdf2"}),
+  prince:()=>({ back:`<path d="M-30 -176 q-46 60 -40 170 q40 18 80 0 q6 -110 -10 -170z" fill="#6a3fb0" stroke="#3d1f73" stroke-width="4"/>`,
+    body: TORSO("#c62828")+`<path d="M-28 -150 L0 -120 L28 -150" fill="none" stroke="#f2c94c" stroke-width="6"/><path d="M-26 -176 l-14 -10 M26 -176 l14 -10" stroke="#f2c94c" stroke-width="9" stroke-linecap="round"/><path d="M-28 -96 L28 -128" stroke="#f2c94c" stroke-width="7"/><g fill="#f2c94c"><circle cx="0" cy="-160" r="4"/><circle cx="0" cy="-140" r="4"/><circle cx="0" cy="-120" r="4"/></g>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-34 -8 q4 -38 34 -38 q32 0 34 36 q-14 -18 -34 -16 q-22 0 -34 18z" fill="#2b2233"/><path d="M-4 13 q-10 -8 -18 2 q10 6 18 -2z M22 13 q10 -8 18 2 q-10 6 -18 -2z" fill="#1a1a1a"/><path d="M-4 12 h26" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/>`,
+    arm:"#c62828"}),
+  guardA:()=>({ body: TORSO("#8d99a6")+`<path d="M-28 -150 h56 M-28 -120 h56" stroke="#5f6b78" stroke-width="5"/><circle cx="0" cy="-150" r="7" fill="#f2c94c"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-36 -4 q0 -42 36 -42 q36 0 36 42 z" fill="#8d99a6" stroke="#5f6b78" stroke-width="4"/><rect x="-38" y="-8" width="76" height="9" rx="4" fill="#5f6b78"/><path d="M0 -46 q-10 -30 6 -36 q16 6 6 36z" fill="#e53935"/>`,
+    arm:"#8d99a6"}),
+  guardB:()=>({ body: TORSO("#8d99a6")+`<path d="M-28 -150 h56 M-28 -120 h56" stroke="#5f6b78" stroke-width="5"/><circle cx="0" cy="-150" r="7" fill="#f2c94c"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-36 -4 q0 -42 36 -42 q36 0 36 42 z" fill="#8d99a6" stroke="#5f6b78" stroke-width="4"/><rect x="-38" y="-8" width="76" height="9" rx="4" fill="#5f6b78"/><path d="M0 -46 q-12 -34 8 -38 q18 8 6 38z" fill="#fdd835"/><path d="M2 -22 l12 -8" stroke="#222" stroke-width="3" stroke-linecap="round"/>`,
+    arm:"#8d99a6"}),
+  red:()=>({ back:`<path d="M-34 -170 q-40 70 -34 150 q34 16 68 0 q6 -80 -34 -150z" fill="#d32f2f"/>`,
+    body: TORSO("#f5f0e6")+SKIRT("#d32f2f",`<path d="M-22 -96 L22 -96 L28 -34 q-28 10 -56 0z" fill="#f5f0e6"/><path d="M-22 -96 L-12 -176 M22 -96 L12 -176" stroke="#f5f0e6" stroke-width="5"/>`),
+    head:`<circle r="34" fill="SKIN"/><path d="M-38 6 q-6 -52 38 -52 q44 0 38 52 q-10 -30 -38 -30 q-28 0 -38 30z" fill="#d32f2f"/><path d="M-30 -6 q6 -30 30 -30 q24 0 30 30 q-18 -16 -30 -14 q-14 0 -30 14z" fill="#5a3b28"/>`,
+    arm:"#d32f2f"}),
+  wolf:()=>({ back:`<path d="M-26 -90 q-60 -10 -56 -70 q18 26 56 34z" fill="#6b7684" stroke="#4c5561" stroke-width="3"/>`,
+    body: TORSO("#8e99a6")+`<path d="M-14 -178 q14 16 28 0 v40 q-14 12 -28 0z" fill="#c9d1da"/>`,
+    head:`<path d="M-30 -22 l-8 -34 l22 14z M30 -22 l8 -34 l-22 14z" fill="#6b7684" stroke="#4c5561" stroke-width="3"/><circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -34 34 -34 q28 0 34 34 q-18 -14 -34 -12 q-18 0 -34 12z" fill="#6b7684"/><path d="M4 6 q26 -4 30 10 q-4 12 -30 8z" fill="#c9d1da"/><ellipse cx="33" cy="13" rx="6" ry="4.5" fill="#222"/>`,
+    arm:"#8e99a6"}),
+  teller:()=>({ body: TORSO("#7a5a3c")+SKIRT("#7a5a3c",`<path d="M-10 -178 v90" stroke="#d9c7a8" stroke-width="6"/>`),
+    head:`<circle r="34" fill="SKIN"/><path d="M-34 -6 q2 -34 34 -34 q32 0 34 34 q-16 -14 -34 -12 q-18 0 -34 12z" fill="#ddd"/><path d="M-16 18 q16 26 32 0 q-16 8 -32 0z" fill="#ddd"/><g fill="none" stroke="#333" stroke-width="3"><circle cx="-2" cy="-4" r="9"/><circle cx="20" cy="-4" r="9"/><path d="M7 -4 h4"/></g>`,
+    arm:"#7a5a3c"})
+};
+function styleOf(n,s){ const st = STYLE[n]; if(st) return st(CAST[n],s); const c=CAST[n]; return {
+  body: TORSO(c.tint)+SKIRT(c.tint,`<path d="M-30 -104 L30 -104" stroke="#fff" stroke-opacity=".5" stroke-width="5"/>`),
+  head:`<circle r="34" fill="${c.skin}"/><path d="M-34 -8 q6 -38 36 -36 q30 2 32 30 q-22 -20 -46 -10 q-14 6 -22 16z" fill="${c.hair}"/>`,
+  arm:c.tint }; }
+
+const A = {};   // 角色 DOM
+function buildActor(n){
+  const c=CAST[n]; const root=el("g",null,L.actors); const lean=el("g",null,root);
+  const back=el("g",null,lean), legL=el("g",{transform:`translate(${HIP.L})`},lean), legR=el("g",{transform:`translate(${HIP.R})`},lean);
+  const body=el("g",null,lean), armL=el("g",null,lean), armR=el("g",null,lean), head=el("g",null,lean);
+  legL.innerHTML=drawLeg(c); legR.innerHTML=drawLeg(c);
+  A[n]={root,lean,back,legL,legR,body,armL,armR,head,key:"",footKey:"",c};
+  A[n].footL=legL.querySelector(".foot"); A[n].footR=legR.querySelector(".foot");
+}
+ACTORS.forEach(buildActor);
+
+function applyActor(n,s){
+  const a=A[n], c=a.c;
+  if(!s.vis){ a.root.setAttribute("display","none"); return; }
+  a.root.removeAttribute("display");
+  const sc=c.scale*(s.scale||1), fx=s.face*(s.sqx??1), fy=s.sqy??1;
+  a.root.setAttribute("transform",`translate(${s.x.toFixed(1)},${s.y.toFixed(1)}) scale(${(fx*sc).toFixed(3)},${(fy*sc).toFixed(3)}) rotate(${(s.rot||0).toFixed(1)})`);
+  a.lean.setAttribute("transform",`translate(0,${((s.bdy||0)+(s.dy||0)).toFixed(1)}) rotate(${s.lean.toFixed(1)},0,-84)`);
+  a.armL.setAttribute("transform",`translate(${SH.L}) rotate(${s.armL.toFixed(1)})`);
+  a.armR.setAttribute("transform",`translate(${SH.R}) rotate(${(-s.armR).toFixed(1)})`);
+  a.legL.setAttribute("transform",`translate(${HIP.L}) rotate(${s.legL.toFixed(1)})`);
+  a.legR.setAttribute("transform",`translate(${HIP.R}) rotate(${(-s.legR).toFixed(1)})`);
+  a.head.setAttribute("transform",`translate(${HEADC}) rotate(${s.tilt.toFixed(1)})`);
+  const key=[s.costume,s.eyes,s.mouth,s.front?1:0].join("|");
+  if(key!==a.key){ a.key=key; const st=styleOf(n,s);
+    a.back.innerHTML=st.back||""; a.body.innerHTML=st.body; a.armL.innerHTML=drawArm(st.arm,c.skin); a.armR.innerHTML=drawArm(st.arm,c.skin);
+    a.head.innerHTML=st.head.replace(/SKIN/g,c.skin)+faceSVG(c,s.eyes,s.mouth,s.front); }
+  const fk=(s.footL||"boot")+"|"+(s.footR||"boot");
+  if(fk!==a.footKey){ a.footKey=fk; const fs=c.footScale||1;
+    a.footL.innerHTML=`<g transform="scale(${fs})">${(FOOT[s.footL||"boot"]||FOOT.boot)(c)}</g>`;
+    a.footR.innerHTML=`<g transform="scale(${fs})">${(FOOT[s.footR||"boot"]||FOOT.boot)(c)}</g>`; }
+}
+
+/* ── 道具繪製 ── */
+const PROP_DRAW = {
+  broom:()=>`<path d="M0 -70 L0 40" stroke="#a9793f" stroke-width="7" stroke-linecap="round"/><path d="M-18 40 L18 40 L26 76 L-26 76z" fill="#e2c275" stroke="#a8843a" stroke-width="3"/><path d="M-18 48 H18" stroke="#c0392b" stroke-width="6"/>`,
+  can:()=>`<path d="M-34 -70 L34 -70 L28 0 L-28 0z" fill="#7d8792" stroke="#4f5861" stroke-width="4"/><path d="M-30 -52 H30 M-29 -34 H29 M-28 -16 H28" stroke="#5b646d" stroke-width="3"/><ellipse cx="0" cy="-70" rx="36" ry="8" fill="#59626b"/>`,
+  p1:()=>PROP_DRAW.ball(), p2:()=>PROP_DRAW.ball(), p3:()=>PROP_DRAW.ball(), p4:()=>PROP_DRAW.ball(), p5:()=>PROP_DRAW.ball(), p6:()=>PROP_DRAW.ball(),
+  ball:()=>`<g fill="#f4f1ea" stroke="#b9b2a4" stroke-width="2.5"><path d="M-13 -4 q2 -12 13 -11 q12 1 12 12 q-1 12 -13 12 q-13 -1 -12 -13z"/><path d="M-6 -8 l6 6 l7 -5 M-8 6 l8 -3" fill="none"/></g>`,
+  bucketC:()=>PROP_DRAW.bucket("#3d7bd9"), bucketA:()=>PROP_DRAW.bucket("#e53935"), bucketB:()=>PROP_DRAW.bucket("#43a047"),
+  bucket:(col)=>`<path d="M-30 -50 L30 -50 L22 0 L-22 0z" fill="${col}" stroke="#0006" stroke-width="3"/><ellipse cx="0" cy="-50" rx="30" ry="7" fill="${col}" stroke="#0006" stroke-width="3"/><path d="M-30 -50 q30 -40 60 0" fill="none" stroke="#ddd" stroke-width="3"/>`,
+  basin:()=>`<path d="M-40 -26 L40 -26 L30 0 L-30 0z" fill="#ffb300" stroke="#0006" stroke-width="3"/><ellipse cx="0" cy="-26" rx="40" ry="8" fill="#ffd54a" stroke="#0006" stroke-width="3"/>`,
+  box:()=>`<path d="M-46 -64 L46 -64 L46 0 L-46 0z" fill="#c69c6d" stroke="#8a6a45" stroke-width="4"/><path d="M-46 -64 L-60 -84 L-14 -84 L0 -64z M46 -64 L60 -84 L14 -84 L0 -64z" fill="#b08556" stroke="#8a6a45" stroke-width="4"/><path d="M0 -64 V0" stroke="#8a6a45" stroke-width="3"/>`,
+  frame:()=>`<rect x="-34" y="-44" width="68" height="88" rx="6" fill="none" stroke="#d4a017" stroke-width="12"/><rect x="-34" y="-44" width="68" height="88" rx="6" fill="none" stroke="#8a6a10" stroke-width="3"/>`,
+  bagdress:()=>`<path d="M0 -70 q10 -16 20 0" fill="none" stroke="#888" stroke-width="4"/><path d="M-18 -66 L18 -66 L40 0 L-40 0z" fill="#16161c" stroke="#3a3a48" stroke-width="3"/><g fill="#fff"><circle cx="-8" cy="-40" r="3"/><circle cx="12" cy="-22" r="3"/><circle cx="-14" cy="-12" r="3"/><circle cx="6" cy="-52" r="3"/></g>`,
+  slip:()=>PROP_DRAW.flipper("#bfe9ff","#5aa9d6"), spare:()=>PROP_DRAW.flipper("#bfe9ff","#5aa9d6"), pink:()=>PROP_DRAW.flipper("#ff3df0","#b3009a"),
+  flipper:(col,ln)=>`<path d="M-30 0 q0 -14 30 -14 q30 0 30 14 z" fill="${col}" stroke="${ln}" stroke-width="3"/><path d="M-16 -10 L0 -34 L16 -10" fill="none" stroke="${ln}" stroke-width="5" stroke-linecap="round"/><circle cx="0" cy="-34" r="5" fill="#fff"/>`,
+  horn:()=>`<path d="M0 0 L44 -10 L44 10z" fill="#f2c94c" stroke="#a8843a" stroke-width="3"/><rect x="-26" y="-5" width="28" height="10" rx="3" fill="#f2c94c" stroke="#a8843a" stroke-width="3"/><ellipse cx="44" cy="0" rx="5" ry="13" fill="#fbe08a" stroke="#a8843a" stroke-width="3"/>`,
+  basket:()=>`<path d="M-22 -24 L22 -24 L16 0 L-16 0z" fill="#b9793f" stroke="#7a4a22" stroke-width="3"/><path d="M-22 -24 q22 -34 44 0" fill="none" stroke="#7a4a22" stroke-width="4"/><path d="M-22 -24 H22" stroke="#fff" stroke-width="5"/>`,
+  book:()=>`<path d="M-40 -14 L0 -6 L40 -14 L40 14 L0 22 L-40 14z" fill="#8c2f39" stroke="#4a1218" stroke-width="3"/><path d="M-36 -10 L0 -2 L36 -10 L36 10 L0 18 L-36 10z" fill="#fdf6e3"/><path d="M0 -2 V18" stroke="#b9b2a4" stroke-width="2"/>`
+};
+const PR = {};
+function buildProp(n){ const g=el("g",null,L[PROPS[n].layer==="back"?"backProps":"frontProps"]); g.innerHTML=PROP_DRAW[n](); PR[n]=g; }
+PROP_NAMES.forEach(buildProp);
+
+/* ───────────────────────── 11. 軌道編譯（把 TIMELINE 變成可查表的狀態） ───────────────────────── */
+const ACT_FIELDS = ["x","y","face","vis","pose","loop","loopDur","front","costume","footL","footR","scale"];
+const PROP_FIELDS = ["x","y","rot","vis","attach","anchor","dx","dy"];const NUM_POSE = ["armL","armR","legL","legR","lean","tilt","bdy","sqx","sqy"];
+const tracks = {actor:{}, prop:{}, camera:[]};
+const DANCES = [];
+function resolveWho(w){
+  if(!w) return [];
+  if(w==="all") return ACTORS.filter(n=>n!=="teller");
+  return Array.isArray(w)? w : [w];
+}
+function compile(){
+  TIMELINE.forEach((e,idx)=>{
+    e._t = sec(e.t); e._i = idx;
+    if(e.type==="dance"){ e._dur = CONFIG.dance[e.id].dur; DANCES.push(e); return; }
+    if(e.type==="camera"){ tracks.camera.push(e); return; }
+    if(e.type!=="action") return;
+    for(const n of resolveWho(e.who)){
+      const isProp = PROPS[n];
+      const tr = isProp? tracks.prop : tracks.actor;
+      if(!tr[n]) tr[n]=[];
+      const o={t:e._t, src:e};
+      for(const f of (isProp?PROP_FIELDS:ACT_FIELDS)) if(e[f]!==undefined) o[f]=e[f];
+      if(e.eyes) o.eyes=e.eyes; if(e.mouth) o.mouth=e.mouth;
+      if(e.arc!==undefined) o.arc=e.arc; if(e.rot!==undefined) o.rot=e.rot; if(e.drop!==undefined) o.drop=e.drop;
+      if(e.mv!==undefined) o.mv=e.mv; if(e.blend!==undefined) o.blend=e.blend;
+      if(e.form && FORMATIONS[e.form] && FORMATIONS[e.form][n]) Object.assign(o, FORMATIONS[e.form][n]);
+      tr[n].push(o);
+    }
+  });
+  for(const kind of ["actor","prop"]) for(const n in tracks[kind]){
+    const tr=tracks[kind][n].sort((a,b)=>a.t-b.t || a.src._i-b.src._i);
+    const init = kind==="actor"? INIT[n] : PROPS[n].init;
+    let st=Object.assign({},init);
+    tr.forEach(o=>{ st=Object.assign({},st,o); o._st=st; });
+    tracks[kind][n]=tr;
+  }
+  tracks.camera.sort((a,b)=>a._t-b._t);
+  let cam={cx:800,cy:450,zoom:1}; tracks.camera.forEach(e=>{ cam=Object.assign({},cam,{cx:e.cx,cy:e.cy,zoom:e.zoom}); e._st=cam; });
+  // 影片時間：跳舞片段之前的條目不位移，之後的全部往後推
+  let shift=0;
+  TIMELINE.forEach(e=>{
+    if(e.type==="dance"){ e._ft=e._t+shift; shift+=e._dur; }
+    else { let s=0; for(const d of DANCES) if(d._t < e._t) s+=d._dur; e._ft=e._t+s; }
+  });
+  // 跳舞時劇本時間停在哪：停在前一筆動作「走完」之後（預設 +1 秒，可用 settle 調整），
+  // 但不能跨過下一筆時間軸條目。
+  DANCES.forEach(d=>{
+    let next=Infinity;
+    TIMELINE.forEach(e=>{ if(e!==d && e._t>d._t && e._t<next) next=e._t; });
+    d._hold = Math.max(0, Math.min(d.settle!==undefined? d.settle : 1.0, next-d._t-0.05));
+  });
+  FILM_TOTAL = sec("2:34") + DANCES.reduce((a,d)=>a+d._dur,0);
+}
+let FILM_TOTAL = 0;
+
+function evalTrack(tr, init, T, kind, seed){
+  let i=-1; for(let k=0;k<tr.length;k++){ if(tr[k].t<=T) i=k; else break; }
+  const cur = i>=0? tr[i] : null, prev = i>0? tr[i-1] : null;
+  const to = cur? cur._st : init, from = prev? prev._st : init;
+  const local = cur? T-cur.t : 0;
+  const s = Object.assign({}, to);
+  s.seed = seed||0;
+  const mv = cur? (cur.mv!==undefined? cur.mv : 0.4) : 0.4;
+  const k = ease(clamp01(local/mv));
+  s.x = lerp(from.x, to.x, k); s.y = lerp(from.y, to.y, k);
+  const arcOff = (cur && cur.arc)? cur.arc*Math.sin(Math.PI*k) : 0;
+  const dropOff = (cur && cur.drop)? cur.drop*(1-k) : 0;
+  if(kind==="prop"){ s.rot = lerp(from.rot||0, to.rot||0, k); s.arcOff=arcOff; s.dropOff=dropOff;
+    if(!s.attach) s.y -= arcOff; return {s,cur,local}; }
+  const pp = POSES[from.pose]||POSES.stand, cp = POSES[to.pose]||POSES.stand;
+  const bl = cur? (cur.blend!==undefined? cur.blend : 0.3) : 0.3;
+  const kb = ease(clamp01(local/bl));
+  NUM_POSE.forEach(f=>{ s[f]=lerp(pp[f],cp[f],kb); });
+  s.eyes = (kb<0.5? pp.eyes : cp.eyes); s.mouth = (kb<0.5? pp.mouth : cp.mouth);
+  if(cur && cur.eyes) s.eyes = cur.eyes; if(cur && cur.mouth) s.mouth = cur.mouth;
+  if(cur && cur.loop && LOOPS[cur.loop]){
+    const ld = cur.loopDur!==undefined? cur.loopDur : Infinity;
+    if(local<=ld) LOOPS[cur.loop](s, local + (s.seed||0));
+  }
+  return {s,cur,local};
+}
+// 局部座標 → 舞台座標（用來把道具掛在手上／腳上／頭上）
+function toWorld(s, lx, ly){
+  const r=(s.lean||0)*Math.PI/180, dx=lx, dy=ly+84;
+  const X=dx*Math.cos(r)-dy*Math.sin(r), Y=dx*Math.sin(r)+dy*Math.cos(r);
+  const sc=s.scale||1, fx=s.face*(s.sqx??1), fy=s.sqy??1;
+  return [s.x + fx*sc*X, s.y + fy*sc*(Y-84+(s.bdy||0)+(s.dy||0))];
+}
+function anchorPos(s, anchor){
+  const rad=d=>d*Math.PI/180;
+  switch(anchor){
+    case "handL": return toWorld(s, SH.L[0]-Math.sin(rad(s.armL))*ARM, SH.L[1]+Math.cos(rad(s.armL))*ARM);
+    case "handR": return toWorld(s, SH.R[0]+Math.sin(rad(s.armR))*ARM, SH.R[1]+Math.cos(rad(s.armR))*ARM);
+    case "footL": return toWorld(s, HIP.L[0]-Math.sin(rad(s.legL))*LEG, HIP.L[1]+Math.cos(rad(s.legL))*LEG);
+    case "footR": return toWorld(s, HIP.R[0]+Math.sin(rad(s.legR))*LEG, HIP.R[1]+Math.cos(rad(s.legR))*LEG);
+    case "head":  return toWorld(s, 0, HEADC[1]-34);
+    case "chest": return toWorld(s, 0, -130);
+    default:      return toWorld(s, 0, -130);
+  }
+}
+
+/* ───────────────────────── 12. 特效 ───────────────────────── */
+const FX = { petals:el("g",null,L.fx), sparkle:el("g",null,L.fx), holy:el("g",null,L.fx), impact:el("g",null,L.fx) };
+const LIGHT = { beams:el("g",null,L.lights), notes:el("g",null,L.lights) };
+const FX_T = { petals:"1:08", sparkle:"0:49", holy:"2:06", impact:"1:53.9" };
+const BEAM_COL = ["#ff5d73","#ffd166","#5ce1e6","#b388ff","#7CFC8a","#ff9ed2"];
+for(let i=0;i<6;i++) el("path",{d:"M0 0 L-90 900 L90 900 Z",fill:BEAM_COL[i],opacity:"0"},LIGHT.beams);
+const NOTE_ELS=[]; for(let i=0;i<12;i++){ const t=el("text",{fontSize:"54",textAnchor:"middle",fill:BEAM_COL[i%6]},LIGHT.notes); t.textContent=["♪","♫","♬"][i%3]; NOTE_ELS.push(t); }
+LIGHT.beams.setAttribute("style","mix-blend-mode:screen");
+
+function renderFX(T, inDance, d, dancerNames){
+  // 紙花瓣
+  const tp=T-sec(FX_T.petals); FX.petals.innerHTML="";
+  if(tp>=0 && tp<9){ for(let i=0;i<22;i++){ const r1=rnd(i+1), r2=rnd(i+7), r3=rnd(i+13);
+      const y=-40+ (tp*(120+r1*90) + r2*500)%900, x=(200+r2*1200 + Math.sin(tp*1.3+i)*40), rot=tp*(80+r3*160)+i*40;
+      FX.petals.innerHTML += `<path transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(0)})" d="M0 -9 q9 0 9 9 q-9 0 -9 -9z" fill="${["#ffc1d8","#ff9ec4","#ffe0ec"][i%3]}" opacity=".9"/>`; } }
+  // 閃亮
+  const ts=T-sec(FX_T.sparkle); FX.sparkle.innerHTML="";
+  if(ts>=0 && ts<3){ for(let i=0;i<16;i++){ const r1=rnd(i+3), r2=rnd(i+9); const a=r1*6.28, rad=40+ts*(60+r2*90);
+      const x=640+Math.cos(a)*rad, y=480+Math.sin(a)*rad*0.9, sz=(1-ts/3)*(10+r2*14);
+      FX.sparkle.innerHTML += `<path transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(sz/12).toFixed(2)})" d="M0 -12 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3z" fill="#fff7b0"/>`; } }
+  // 聖光
+  const th=T-sec(FX_T.holy); FX.holy.innerHTML="";
+  if(th>=0 && th<3.2){ const a=Math.min(1,th/0.4)*(th>2.6? (3.2-th)/0.6 : 1);
+      FX.holy.innerHTML = `<ellipse cx="500" cy="560" rx="${170+th*30}" ry="${230+th*30}" fill="url(#gHoly)" opacity="${a.toFixed(2)}"/>`+
+        [0,1,2,3,4,5,6].map(i=>{ const ang=-90+(i-3)*14; return `<path transform="translate(500,600) rotate(${ang})" d="M-8 0 L0 -${330+th*40} L8 0z" fill="#fff7b0" opacity="${(a*0.5).toFixed(2)}"/>`; }).join(""); }
+  // 撞擊星
+  const ti=T-sec(FX_T.impact); FX.impact.innerHTML="";
+  if(ti>=0 && ti<0.7){ const k=ti/0.7; FX.impact.innerHTML = [0,1,2,3,4,5,6,7].map(i=>{ const a=i*Math.PI/4, r=20+k*90;
+      return `<path transform="translate(${(700+Math.cos(a)*r).toFixed(1)},${(500+Math.sin(a)*r).toFixed(1)}) scale(${(1.6-k).toFixed(2)})" d="M0 -14 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4z" fill="#ffe14d" stroke="#ff7a00" stroke-width="2"/>`; }).join(""); }
+  // 跳舞：彩色燈光 + 音符
+  LIGHT.beams.setAttribute("display", inDance?"inline":"none"); LIGHT.notes.setAttribute("display", inDance?"inline":"none");
+  if(inDance){
+    [...LIGHT.beams.children].forEach((b,i)=>{ const ang=Math.sin(d*0.9+i*1.1)*34 + (i-2.5)*9;
+      b.setAttribute("transform",`translate(${140+i*265},0) rotate(${ang.toFixed(1)})`); b.setAttribute("opacity",(0.2+0.12*Math.sin(d*3+i)).toFixed(2)); });
+    NOTE_ELS.forEach((t,i)=>{ const ph=(d*0.35+rnd(i+21))%1; t.setAttribute("x",(120+i*125+Math.sin(d*2+i)*30).toFixed(1));
+      t.setAttribute("y",(760-ph*640).toFixed(1)); t.setAttribute("opacity",(Math.sin(ph*Math.PI)*0.95).toFixed(2)); t.setAttribute("transform",`rotate(${(Math.sin(d*3+i)*18).toFixed(1)} ${t.getAttribute("x")} ${t.getAttribute("y")})`); });
+  }
+}
+
+/* ───────────────────────── 13. 字幕 ───────────────────────── */
+const SUB_ENTRIES = TIMELINE.filter(e=>e.type==="narr"||e.type==="voice").sort((a,b)=>a._ft-b._ft);
+SUB_ENTRIES.forEach((e,i)=>{ const next=SUB_ENTRIES[i+1]; const gap=next? next._ft-e._ft : 4;
+  const a=AUDIO[e.id]; const len=(a.tts||"").length; e._dur=Math.min(gap, Math.max(2.2, len*0.26+0.8)); });
+function subHTML(e){
+  const a=AUDIO[e.id]; if(!a) return "";
+  if(e.type==="narr") return `<span style="color:#fff">${a.tts}</span>`;
+  const names=(a.who||[]).map(n=>`<b style="color:${CAST[n].color}">${CAST[n].label}</b>`).join("、");
+  return `<span>${names}：<span style="color:${(a.who||[]).length>1?"#fff":CAST[a.who[0]].color}">${a.tts}</span></span>`;
+}
+const subsEl=$("subs"); let lastSub="";
+function renderSubs(f, on){
+  if(!on){ if(lastSub!==""){ subsEl.innerHTML=""; lastSub=""; } return; }
+  let cur=null; for(const e of SUB_ENTRIES){ if(e._ft<=f && f<e._ft+e._dur) cur=e; if(e._ft>f) break; }
+  const html=cur? subHTML(cur) : "";
+  if(html!==lastSub){ subsEl.innerHTML=html; lastSub=html; }
+}
+
+/* ───────────────────────── 14. 畫面渲染（時間的純函式） ───────────────────────── */
+let filmPos=0, playing=false, speed=1, lastNow=0, prevF=0, subOn=true;
+function locate(f){
+  let shift=0;
+  for(const d of DANCES){
+    if(f < d._ft) return {T:f-shift, dance:null, d:0};
+    if(f < d._ft + d._dur) return {T:d._t + d._hold, dance:d, d:f-d._ft};
+    shift += d._dur;
+  }
+  return {T:f-shift, dance:null, d:0};
+}
+const states={};
+function render(f){
+  const {T, dance, d} = locate(f);
+  // 角色
+  for(const n of ACTORS){
+    const seed = n==="teller"? 0 : (ACTORS.indexOf(n)%7)*0.9;
+    const {s} = evalTrack(tracks.actor[n]||[], INIT[n], T, "actor", seed);
+    if(dance && (dance.id==="D1"? DANCERS1.includes(n) : n!=="teller")) LOOPS.dance(s, d);
+    states[n]=s;
+  }
+  // 依 y 排序（遠的先畫）
+  const order=ACTORS.filter(n=>states[n].vis).sort((a,b)=>states[a].y-states[b].y);
+  order.forEach(n=>{ L.actors.appendChild(A[n].root); applyActor(n, states[n]); });
+  ACTORS.forEach(n=>{ if(!states[n].vis) applyActor(n, states[n]); });
+  // 道具
+  for(const n of PROP_NAMES){
+    const {s} = evalTrack(tracks.prop[n]||[], PROPS[n].init, T, "prop");
+    const g=PR[n]; if(!s.vis){ g.setAttribute("display","none"); continue; }
+    g.removeAttribute("display");
+    let x=s.x, y=s.y, rot=s.rot||0;
+    if(s.attach && states[s.attach] && states[s.attach].vis){
+      const p=anchorPos(states[s.attach], s.anchor);
+      x=p[0]+(s.dx||0); y=p[1]+(s.dy||0)-(s.arcOff||0)-(s.dropOff||0); rot += states[s.attach].lean||0; }
+    g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})`);
+  }
+  // 鏡頭
+  let cam={cx:800,cy:450,zoom:1}, i=-1;
+  for(let k=0;k<tracks.camera.length;k++){ if(tracks.camera[k]._t<=T) i=k; else break; }
+  if(i>=0){ const e=tracks.camera[i], prev=i>0? tracks.camera[i-1]._st : {cx:800,cy:450,zoom:1};
+    const k=ease(clamp01((T-e._t)/(e.mv||0.5))); cam={cx:lerp(prev.cx,e._st.cx,k), cy:lerp(prev.cy,e._st.cy,k), zoom:lerp(prev.zoom,e._st.zoom,k)}; }
+  const w=1600/cam.zoom, h=900/cam.zoom;
+  svg.setAttribute("viewBox",`${(cam.cx-w/2).toFixed(1)} ${(cam.cy-h/2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
+  renderFX(T, !!dance, d);
+  renderSubs(f, subOn);
+  // 跳舞影片插槽
+  const v=$("danceVideo"); const cfg = dance? CONFIG.dance[dance.id] : null;
+  if(cfg && cfg.video){ if(v.getAttribute("data-id")!==dance.id){ v.src=cfg.video; v.setAttribute("data-id",dance.id); }
+    v.style.display="block"; if(playing && v.paused) v.play().catch(()=>{}); if(!playing && !v.paused) v.pause();
+    if(Math.abs(v.currentTime-d)>0.4) v.currentTime=d; }
+  else if(v.style.display!=="none"){ v.style.display="none"; if(!v.paused) v.pause(); }
+  // 進度列
+  const seekEl=$("seek"); if(document.activeElement!==seekEl) seekEl.value=f;
+  $("time").textContent=fmt(f)+" / "+fmt(FILM_TOTAL);
+  $("act").textContent = dance? "♪ "+dance.id : "幕 "+actOf(T);
+  $("end").style.display = (f>=FILM_TOTAL-0.05 && !dance)? "flex":"none";
+}
+function actOf(T){ const a=[[0,"1"],[23,"2"],[36,"3"],[64,"4"],[101,"5"],[132,"6"]]; let r="1"; for(const [t,n] of a) if(T>=t) r=n; return r; }
+
+/* ───────────────────────── 15. 聲音 ───────────────────────── */
+let AC=null, master=null, live=[];   // live：目前播放中的檔案／合成音（暫停或拖曳時要停掉）
+const VOICE = { pitch:1, rate:1 };
+function audioInit(){
+  if(AC) return; AC = new (window.AudioContext||window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value=0.5; master.connect(AC.destination);
+  if(window.speechSynthesis){ const pick=()=>{ const vs=speechSynthesis.getVoices(); const v=vs.find(x=>/zh[-_]TW/i.test(x.lang))||vs.find(x=>/^zh/i.test(x.lang)); if(v) VOICE.voice=v; };
+    pick(); speechSynthesis.onvoiceschanged=pick; }
+}
+function stopAllAudio(){
+  live.forEach(h=>{ try{ h.stop(); }catch(e){} }); live.length=0;
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  const v=$("danceVideo"); if(!v.paused) v.pause();
+}
+function track(node, stopFn){ const h={stop:stopFn}; live.push(h); node.onended=()=>{ const i=live.indexOf(h); if(i>=0) live.splice(i,1); }; return h; }
+function playFile(src, vol){ const a=new Audio(src); a.volume=vol??1; track(a, ()=>{ a.pause(); a.currentTime=0; }); a.play().catch(()=>{}); }
+function speak(id){
+  const a=AUDIO[id]; if(!window.speechSynthesis) return;
+  const u=new SpeechSynthesisUtterance(a.tts); u.lang=a.lang||"zh-TW";
+  const narr = id[0]==="N";
+  u.pitch = (a.pitch ?? (narr? CONFIG.narrVoice.pitch : 1)) ; u.rate = (a.rate ?? (narr? CONFIG.narrVoice.rate : 1)) * speed;
+  if(VOICE.voice) u.voice=VOICE.voice;
+  speechSynthesis.speak(u);
+}
+/* ── Web Audio 合成音效 ── */
+function env(g,t,a,d,peak){ g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(peak,t+a); g.gain.exponentialRampToValueAtTime(0.0001,t+a+d); }
+function tone(t,{type="sine",f=440,f2=null,dur=0.3,vol=0.3,att=0.005}){
+  const o=AC.createOscillator(), g=AC.createGain(); o.type=type; o.frequency.setValueAtTime(f,t);
+  if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  env(g,t,att,dur,vol); o.connect(g).connect(master); o.start(t); o.stop(t+dur+0.05);
+  return o;
+}
+function noise(t,{dur=0.2,vol=0.3,type="highpass",freq=1200,f2=null,q=1}){
+  const n=Math.max(1,Math.floor(AC.sampleRate*dur)), buf=AC.createBuffer(1,n,AC.sampleRate), ch=buf.getChannelData(0);
+  for(let i=0;i<n;i++) ch[i]=Math.random()*2-1;
+  const s=AC.createBufferSource(); s.buffer=buf; const flt=AC.createBiquadFilter(); flt.type=type; flt.frequency.setValueAtTime(freq,t); flt.Q.value=q;
+  if(f2) flt.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  const g=AC.createGain(); env(g,t,0.003,dur,vol); s.connect(flt).connect(g).connect(master); s.start(t);
+}
+const N = n=>440*Math.pow(2,(n-69)/12);
+function music(dur, style){
+  // 簡單的合成舞曲（暫代）：bass + 主旋律 + 鼓
+  const t0=AC.currentTime+0.05, bpm=style===1?126:132, beat=60/bpm, nodes=[];
+  const bass = style===1? [45,45,48,48,50,50,52,48] : [43,43,45,45,47,47,48,45];
+  const lead = style===1? [69,72,76,72,74,77,81,77,76,72,74,69,72,76,79,76] : [71,74,79,74,76,79,83,79,78,74,76,71,74,78,81,78];
+  for(let i=0, t=0; t<dur; i++, t+=beat/2){
+    const tt=t0+t; const bar=Math.floor(i/2)%8;
+    if(i%2===0){ nodes.push(tone(tt,{type:"triangle",f:N(bass[bar]),dur:beat*0.45,vol:0.22})); nodes.push(tone(tt,{type:"sine",f:120,f2:45,dur:0.12,vol:0.5})); }
+    else nodes.push(noise(tt,{dur:0.05,vol:0.16,freq:6000}));
+    if(i%4===2) nodes.push(noise(tt,{dur:0.12,vol:0.22,freq:1800}));
+    nodes.push(tone(tt,{type:"square",f:N(lead[i%lead.length]+(Math.floor(i/16)%2?0:0)),dur:beat*0.4,vol:0.07}));
+  }
+  const h={stop:()=>{ nodes.forEach(o=>{ try{ o.stop(); }catch(e){} }); }};
+  live.push(h); return h;
+}
+function sfx(id, p=0, durOverride){
+  const t=AC.currentTime+0.02, up=Math.pow(2,p/12);
+  switch(id){
+    case "S01": noise(t,{dur:0.22,vol:0.3,freq:2500,f2:700}); noise(t+0.16,{dur:0.18,vol:0.22,freq:3000,f2:900}); break;
+    case "S02": tone(t,{f:1568,dur:0.5,vol:0.25}); tone(t+0.12,{f:2093,dur:0.6,vol:0.22}); tone(t+0.24,{f:2637,dur:0.7,vol:0.18}); break;
+    case "S03": tone(t,{f:110,f2:60,dur:0.18,vol:0.6}); tone(t+0.16,{f:1760,dur:0.5,vol:0.22}); break;
+    case "S04": { const o=tone(t,{type:"sawtooth",f:300*up,f2:620*up,dur:1.1,vol:0.16,att:0.08}); const l=AC.createOscillator(), lg=AC.createGain(); l.frequency.value=7; lg.gain.value=14; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t+1.2); break; }
+    case "S05": for(let i=0;i<10;i++) tone(t+i*0.09,{type:"square",f:N([72,76,79,84][i%4]),dur:0.08,vol:0.1}); break;
+    case "S06": [76,79,84,88].forEach((n,i)=>tone(t+i*0.14,{f:N(n+12),dur:0.7,vol:0.2})); break;
+    case "S07": { const o=tone(t,{type:"sawtooth",f:640*up,dur:1.2,vol:0.07,att:0.05}); const l=AC.createOscillator(), lg=AC.createGain(); l.frequency.value=28; lg.gain.value=60; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t+1.3); break; }
+    case "S08": noise(t,{dur:0.09,vol:0.7,freq:1500}); break;
+    case "S09": for(let i=0;i<14;i++) tone(t+i*0.07+Math.random()*0.03,{f:N(84+Math.floor(Math.random()*12)),dur:0.3,vol:0.1}); break;
+    case "S10": for(let i=0;i<4;i++){ const tt=t+i*0.52; noise(tt,{dur:0.07,vol:0.4,freq:900}); tone(tt+0.26,{f:95*up,f2:55,dur:0.2,vol:0.6}); } break;
+    case "S11": for(let i=0;i<5;i++){ tone(t+i*0.7,{f:70,f2:40,dur:0.14,vol:0.7}); tone(t+i*0.7+0.2,{f:60,f2:38,dur:0.14,vol:0.5}); } break;
+    case "S12": music(durOverride||60,1); break;
+    case "S13": { let tt=t, gap=0.42; for(let i=0;i<12;i++){ tone(tt,{f:660,dur:0.5,vol:0.2}); tone(tt,{f:990,dur:0.3,vol:0.08}); tt+=gap; gap=Math.max(0.11,gap*0.86); } break; }
+    case "S14": noise(t,{dur:0.08,vol:0.7,freq:700}); tone(t,{f:130,f2:60,dur:0.15,vol:0.5}); break;
+    case "S15": [[72,0],[72,0.16],[72,0.32],[76,0.48]].forEach(([n,d])=>tone(t+d,{type:"sawtooth",f:N(n),dur:0.16,vol:0.2})); tone(t+0.48,{type:"sawtooth",f:N(79),dur:0.5,vol:0.22}); break;
+    case "S16": noise(t,{dur:0.3,vol:0.3,freq:400,f2:4000}); noise(t+0.32,{dur:0.1,vol:0.8,freq:1200}); break;
+    case "S17": [60,64,67,72,76].forEach((n,i)=>tone(t+i*0.05,{f:N(n),dur:2.6,vol:0.12,att:0.4})); break;
+    case "S18": [[60,0],[60,0.4],[60,0.8],[64,1.2],[65,1.6],[65,2.0],[65,2.4],[69,2.8]].forEach(([n,d])=>tone(t+d,{type:"triangle",f:N(n),dur:0.38,vol:0.22})); break;
+    case "S19": tone(t,{f:120*up,f2:70*up,dur:0.2,vol:0.7}); noise(t,{dur:0.04,vol:0.3,freq:800}); break;
+    case "S20": noise(t,{dur:0.45,vol:0.5,freq:3000,f2:200}); tone(t,{type:"sawtooth",f:300,f2:60,dur:0.4,vol:0.2}); break;
+    case "S21": for(let i=0;i<4;i++){ tone(t+i*0.5,{f:150,f2:50,dur:0.12,vol:0.6}); noise(t+i*0.5,{dur:0.05,vol:0.3,freq:6000}); } break;
+    case "S22": music(durOverride||60,2); break;
+  }
+}
+function fireAudio(e){
+  const a=AUDIO[e.id]; if(!a) return;
+  const musicDur = e.type==="dance" ? e._dur : undefined;
+  if(a.src) playFile(a.src); else if(a.tts) speak(e.id); else sfx(e.id, e.p||0, musicDur);
+}
+function fireRange(from,to){
+  for(const e of TIMELINE){
+    if(e.type!=="narr" && e.type!=="voice" && e.type!=="sfx" && e.type!=="dance") continue;
+    const ft=e._ft+(e.delay||0);
+    if(ft>from && ft<=to) fireAudio(e);
+  }
+}
+
+/* ───────────────────────── 16. 主迴圈（rAF 統一調度） ───────────────────────── */
+function frame(now){
+  if(playing){
+    const dt=Math.min(0.1,(now-lastNow)/1000);
+    let f=filmPos+dt*speed;
+    if(f>=FILM_TOTAL){ f=FILM_TOTAL; playing=false; updatePlayBtn(); }
+    fireRange(prevF,f); prevF=f; filmPos=f;
+  }
+  lastNow=now;
+  render(filmPos);
+  requestAnimationFrame(frame);
+}
+function updatePlayBtn(){ $("playBtn").textContent = playing? "⏸" : "▶"; }
+function play(){ audioInit(); if(AC && AC.state==="suspended") AC.resume(); if(filmPos>=FILM_TOTAL-0.05) filmPos=0, prevF=0;
+  playing=true; lastNow=performance.now(); updatePlayBtn(); }
+function pause(){ playing=false; stopAllAudio(); updatePlayBtn(); }
+function seekTo(f){ stopAllAudio(); filmPos=Math.max(0,Math.min(FILM_TOTAL,f)); prevF=filmPos; render(filmPos); }
+
+$("playBtn").onclick=()=>{ playing? pause() : play(); };
+$("replayBtn").onclick=()=>{ seekTo(0); play(); };
+$("seek").max=FILM_TOTAL; $("seek").oninput=e=>seekTo(parseFloat(e.target.value));
+$("subToggle").onchange=e=>{ subOn=e.target.checked; $("subs").classList.toggle("off",!subOn); };
+$("speed").onchange=e=>{ speed=parseFloat(e.target.value); };
+$("start").onclick=()=>{ $("start").style.display="none"; play(); };
+window.addEventListener("keydown",e=>{ if(e.code==="Space"){ e.preventDefault(); if($("start").style.display!=="none"){$("start").style.display="none"; play();} else playing? pause():play(); } });
+window.addEventListener("resize",()=>render(filmPos));
+
+compile();
+render(0);
+requestAnimationFrame(frame);
+// 深層連結：index.html#t=75 會先跳到第 75 秒（仍需點播放）；加 &play=1 則直接開始
+(function(){
+  const h=location.hash||""; const m=/[#&?]t=([\d.]+)/.exec(h); if(!m) return;
+  seekTo(parseFloat(m[1]));
+  if(/[#&?]shot=1/.test(h)) $("start").style.display="none";           // 截圖用：只顯示畫面，不播放
+  else if(/[#&?]play=1/.test(h)){ $("start").style.display="none"; play(); }
+})();
+</script>
+</body>
+</html>
