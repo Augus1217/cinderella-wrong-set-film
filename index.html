@@ -150,6 +150,9 @@ const AUDIO = {
   S19:{src:null,name:"疊東西咚"}, S20:{src:null,name:"唱片刮停"}, S21:{src:null,name:"舞曲前奏 4 拍"},
   S22:{src:null,name:"全班舞音樂"}
 };
+// 旁白和角色配音預設去 audio/ 資料夾找檔案（用 make_audio.py 產生，或放同學的真錄音，檔名例如 audio/V04.mp3）。
+// 找不到檔案時會自動改用瀏覽器語音，所以沒有 audio 資料夾也能播。
+for(const id in AUDIO){ if(/^[NV]\d\d$/.test(id) && !AUDIO[id].src) AUDIO[id].src = "audio/"+id+".mp3"; }
 
 /* ───────────────────────── 3. 時間軸（唯一節奏來源） ─────────────────────────
    欄位：t = 劇本時間 "mm:ss"（可寫小數，如 "0:07.6"）；type = action | narr | voice | sfx | dance | camera
@@ -183,7 +186,7 @@ const TIMELINE = [
   {t:"0:16", type:"narr",  id:"N03"},
   {t:"0:18", type:"action", who:"cindy", pose:"deadpan", front:true, loop:null},   // 面無表情看觀眾，停 2 秒
   {t:"0:18", type:"action", who:"broom", dx:44, dy:-30},                          // 掃把移開，不要擋住臉
-  {t:"0:18", type:"camera", cx:250, cy:480, zoom:2.2, mv:0.25},
+  {t:"0:18", type:"camera", cx:365, cy:480, zoom:2.2, mv:0.25},
   {t:"0:18", type:"action", who:["dad","sis1","sis2"], loop:null},
   {t:"0:20", type:"camera", cx:800, cy:450, zoom:1, mv:0.3},
   {t:"0:20", type:"action", who:"dad",  pose:"grab", x:470, mv:0.3, loop:null},
@@ -984,9 +987,10 @@ function renderFX(T, inDance, d, dancerNames){
 }
 
 /* ───────────────────────── 13. 字幕 ───────────────────────── */
-const SUB_ENTRIES = TIMELINE.filter(e=>e.type==="narr"||e.type==="voice").sort((a,b)=>a._ft-b._ft);
+let SUB_ENTRIES = [];
+function initSubs(){ SUB_ENTRIES = TIMELINE.filter(e=>e.type==="narr"||e.type==="voice").sort((a,b)=>a._ft-b._ft);
 SUB_ENTRIES.forEach((e,i)=>{ const next=SUB_ENTRIES[i+1]; const gap=next? next._ft-e._ft : 4;
-  const a=AUDIO[e.id]; const len=(a.tts||"").length; e._dur=Math.min(gap, Math.max(2.2, len*0.26+0.8)); });
+  const a=AUDIO[e.id]; const len=(a.tts||"").length; e._dur=Math.min(gap, Math.max(2.2, len*0.26+0.8)); }); }
 function subHTML(e){
   const a=AUDIO[e.id]; if(!a) return "";
   if(e.type==="narr") return `<span style="color:#fff">${a.tts}</span>`;
@@ -1002,6 +1006,7 @@ function renderSubs(f, on){
 }
 
 /* ───────────────────────── 14. 畫面渲染（時間的純函式） ───────────────────────── */
+let seeking=false;   // 正在拖曳進度條時，不要用播放位置覆蓋滑桿
 let filmPos=0, playing=false, speed=1, lastNow=0, prevF=0, subOn=true;
 function locate(f){
   let shift=0;
@@ -1053,7 +1058,7 @@ function render(f){
     if(Math.abs(v.currentTime-d)>0.4) v.currentTime=d; }
   else if(v.style.display!=="none"){ v.style.display="none"; if(!v.paused) v.pause(); }
   // 進度列
-  const seekEl=$("seek"); if(document.activeElement!==seekEl) seekEl.value=f;
+  const seekEl=$("seek"); if(!seeking) seekEl.value=f;
   $("time").textContent=fmt(f)+" / "+fmt(FILM_TOTAL);
   $("act").textContent = dance? "♪ "+dance.id : "幕 "+actOf(T);
   $("end").style.display = (f>=FILM_TOTAL-0.05 && !dance)? "flex":"none";
@@ -1075,13 +1080,20 @@ function stopAllAudio(){
   const v=$("danceVideo"); if(!v.paused) v.pause();
 }
 function track(node, stopFn){ const h={stop:stopFn}; live.push(h); node.onended=()=>{ const i=live.indexOf(h); if(i>=0) live.splice(i,1); }; return h; }
-function playFile(src, vol){ const a=new Audio(src); a.volume=vol??1; track(a, ()=>{ a.pause(); a.currentTime=0; }); a.play().catch(()=>{}); }
+function playFile(src, vol, id){
+  const a=new Audio(src); a.volume=vol??1; a.playbackRate=speed; let dead=false, fell=false;
+  const fallback=()=>{ if(fell||dead) return; fell=true; if(id && AUDIO[id] && AUDIO[id].tts) speak(id); };   // 檔案不存在或壞掉 → 改用語音
+  a.addEventListener("error", fallback);
+  track(a, ()=>{ dead=true; a.pause(); a.currentTime=0; });
+  a.play().catch(err=>{ if(!err || err.name!=="NotAllowedError") fallback(); });
+}
 function speak(id){
   const a=AUDIO[id]; if(!window.speechSynthesis) return;
   const u=new SpeechSynthesisUtterance(a.tts); u.lang=a.lang||"zh-TW";
   const narr = id[0]==="N";
   u.pitch = (a.pitch ?? (narr? CONFIG.narrVoice.pitch : 1)) ; u.rate = (a.rate ?? (narr? CONFIG.narrVoice.rate : 1)) * speed;
   if(VOICE.voice) u.voice=VOICE.voice;
+  if(speechSynthesis.speaking||speechSynthesis.pending) speechSynthesis.cancel();   // 不排隊：上一句沒唸完就切掉，避免越拖越慢跟畫面脫節
   speechSynthesis.speak(u);
 }
 /* ── Web Audio 合成音效 ── */
@@ -1145,7 +1157,7 @@ function sfx(id, p=0, durOverride){
 function fireAudio(e){
   const a=AUDIO[e.id]; if(!a) return;
   const musicDur = e.type==="dance" ? e._dur : undefined;
-  if(a.src) playFile(a.src); else if(a.tts) speak(e.id); else sfx(e.id, e.p||0, musicDur);
+  if(a.src) playFile(a.src, undefined, e.id); else if(a.tts) speak(e.id); else sfx(e.id, e.p||0, musicDur);
 }
 function fireRange(from,to){
   for(const e of TIMELINE){
@@ -1175,7 +1187,10 @@ function seekTo(f){ stopAllAudio(); filmPos=Math.max(0,Math.min(FILM_TOTAL,f)); 
 
 $("playBtn").onclick=()=>{ playing? pause() : play(); };
 $("replayBtn").onclick=()=>{ seekTo(0); play(); };
-$("seek").max=FILM_TOTAL; $("seek").oninput=e=>seekTo(parseFloat(e.target.value));
+$("seek").addEventListener("pointerdown",()=>{ seeking=true; });
+window.addEventListener("pointerup",()=>{ seeking=false; });
+window.addEventListener("pointercancel",()=>{ seeking=false; });
+$("seek").oninput=e=>seekTo(parseFloat(e.target.value));
 $("subToggle").onchange=e=>{ subOn=e.target.checked; $("subs").classList.toggle("off",!subOn); };
 $("speed").onchange=e=>{ speed=parseFloat(e.target.value); };
 $("start").onclick=()=>{ $("start").style.display="none"; play(); };
@@ -1183,6 +1198,8 @@ window.addEventListener("keydown",e=>{ if(e.code==="Space"){ e.preventDefault();
 window.addEventListener("resize",()=>render(filmPos));
 
 compile();
+initSubs();
+$("seek").max=FILM_TOTAL;   // 必須在 compile() 之後，FILM_TOTAL 才有值
 render(0);
 requestAnimationFrame(frame);
 // 深層連結：index.html#t=75 會先跳到第 75 秒（仍需點播放）；加 &play=1 則直接開始
