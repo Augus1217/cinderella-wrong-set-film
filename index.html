@@ -29,6 +29,10 @@
     background:var(--acc);color:#231c00;cursor:pointer}
   #end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;
     font-size:clamp(20px,5vw,64px);font-weight:900;letter-spacing:.3em;background:rgba(0,0,0,.45)}
+  #voiceNote{max-width:34em;color:#ffb4a2;font-size:clamp(10px,1.25vw,15px);line-height:1.55;margin:0}
+  #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(3.2% + 3.4em);max-width:78%;
+    background:rgba(0,0,0,.82);color:#ffb4a2;font-size:clamp(10px,1.15vw,14px);line-height:1.5;
+    padding:.55em .9em;border-radius:.45em;text-align:center;display:none;pointer-events:none}
   #bar{width:min(100vw, calc((100vh - 56px) * 16 / 9));height:56px;background:var(--bar);
     display:flex;align-items:center;gap:10px;padding:0 12px;font-size:14px}
   #bar button,#bar select{font:inherit;background:#262b38;color:var(--ink);border:1px solid #3a4155;
@@ -47,12 +51,14 @@
   <svg id="svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="舞台"></svg>
   <video id="danceVideo" playsinline muted></video>
   <div id="subs"></div>
+  <div id="toast"></div>
   <div id="end">劇終</div>
   <div id="start">
     <h1>灰姑娘（走錯棚版）</h1>
     <p>共 6 幕・約 2 分 34 秒（不含兩支舞）</p>
     <button id="startBtn">▶ 播放</button>
     <p>瀏覽器限制自動播放，請點一下開始（聲音才會出來）</p>
+    <p id="voiceNote" style="display:none"></p>
   </div>
 </div>
 
@@ -1097,6 +1103,8 @@ function speak(id){
   u.pitch = (a.pitch ?? (narr? CONFIG.narrVoice.pitch : 1)) ; u.rate = (a.rate ?? (narr? CONFIG.narrVoice.rate : 1)) * speed;
   if(VOICE.voice) u.voice=VOICE.voice;
   if(speechSynthesis.speaking||speechSynthesis.pending) speechSynthesis.cancel();   // 不排隊：上一句沒唸完就切掉，避免越拖越慢跟畫面脫節
+  u.onerror = ev => { const r = ev && ev.error;
+    if(r==="synthesis-failed"||r==="not-allowed"||r==="language-unavailable"||r==="voice-unavailable") voiceFail(); };
   speechSynthesis.speak(u);
 }
 /* ── Web Audio 合成音效 ── */
@@ -1206,6 +1214,23 @@ initSubs();
 $("seek").max=FILM_TOTAL;   // 必須在 compile() 之後，FILM_TOTAL 才有值
 render(0);
 requestAnimationFrame(frame);
+/* 語音可用性：瀏覽器沒有語音引擎時，明講原因，不要安靜地沒聲音 */
+function voiceFail(){
+  if(AUDIO_FILES.trim()!=="") return;                     // 有真音檔就不吵
+  const t=$("toast"); if(!t) return;
+  t.textContent="這個瀏覽器沒有可用的語音引擎，旁白與配音不會出聲（字幕正常）。改用支援 TTS 的瀏覽器，或把音檔放進 audio/ 並列在 AUDIO_FILES。";
+  t.style.display="block"; clearTimeout(voiceFail._h);
+  voiceFail._h=setTimeout(()=>{ t.style.display="none"; }, 9000);
+}
+(function voiceCheck(){
+  const note=$("voiceNote"); if(!note) return;
+  const noVoice=()=>!(window.speechSynthesis && speechSynthesis.getVoices().length>0);
+  const msg="這個瀏覽器沒有可用的語音引擎，旁白與配音目前不會出聲（字幕照常）。改用支援 TTS 的瀏覽器（例如加 --enable-speech-dispatcher 的 Chromium），或把錄好的音檔放進 audio/ 並列在 AUDIO_FILES。";
+  const upd=()=>{ note.textContent=msg; note.style.display=(noVoice() && AUDIO_FILES.trim()==="")?"block":"none"; };
+  upd(); setTimeout(upd,1200);
+  if(window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged",upd);
+})();
+
 // 深層連結：index.html#t=75 會先跳到第 75 秒（仍需點播放）；加 &play=1 則直接開始
 (function(){
   const h=location.hash||""; const m=/[#&?]t=([\d.]+)/.exec(h); if(!m) return;
