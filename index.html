@@ -210,7 +210,7 @@ const TIMELINE = [
   {t:"0:07", type:"action", who:"dad",  x:470, mv:1.0},
   {t:"0:07", type:"action", who:"sis1", x:690, mv:1.0},
   {t:"0:07", type:"action", who:"sis2", x:910, mv:1.0},
-  {t:"0:07", type:"voice", id:"V01"},
+  {t:"0:07", type:"voice", id:"V01", eyes:"angry", mouth:"flat"},
   {t:"0:07.6", type:"action", who:"dad", pose:"shades", loop:"bob"},
   {t:"0:07.6", type:"action", who:"cindy", pose:"startled"},
   {t:"0:08.3", type:"action", who:"cindy", pose:"sweep", loop:"sweepFast"},
@@ -218,9 +218,9 @@ const TIMELINE = [
   {t:"0:09", type:"action", who:"dad",  pose:"photo", loop:"bob"},
   {t:"0:09", type:"action", who:"sis1", pose:"photo1", loop:"bob"},
   {t:"0:09", type:"action", who:"sis2", pose:"photo2", loop:"bob"},
-  {t:"0:12", type:"voice", id:"V02"},
+  {t:"0:12", type:"voice", id:"V02", eyes:"angry", mouth:"open"},
   {t:"0:12", type:"action", who:"sis1", pose:"demand", loop:"bob"},
-  {t:"0:14", type:"voice", id:"V03"},
+  {t:"0:14", type:"voice", id:"V03", eyes:"angry", mouth:"open"},
   {t:"0:14", type:"action", who:"sis2", pose:"demand", loop:"bob"},
   {t:"0:16", type:"narr",  id:"N03"},
   {t:"0:16", type:"action", who:"cindy", pose:"sweep", loop:"sweep", front:false},   // 旁白說「從不抱怨」時她還在掃地
@@ -254,7 +254,7 @@ const TIMELINE = [
   {t:"0:23", type:"action", who:"red", x:1050, y:610, mv:2.4, loop:"walk", loopDur:2.4},
   {t:"0:23", type:"action", who:"cindy", pose:"sweep", loop:"sweep", front:false},
   {t:"0:23", type:"action", who:"broom", dx:0, dy:0, rot:0},
-  {t:"0:23", type:"voice", id:"V04"},
+  {t:"0:23", type:"voice", id:"V04", eyes:"happy", mouth:"open"},
   {t:"0:25.2", type:"action", who:"red", x:560, y:660, mv:0.9, loop:"walk", loopDur:0.9},
   {t:"0:26", type:"action", who:"red", pose:"pick", loop:null},
   {t:"0:26.2", type:"action", who:"p3", attach:"red", anchor:"handR", dx:0, dy:0, mv:0.25, drop:50},
@@ -268,8 +268,8 @@ const TIMELINE = [
   {t:"0:28", type:"action", who:"wolf", x:780, y:610, mv:0.9, loop:"run", loopDur:0.9},
   {t:"0:28", type:"sfx",   id:"S04"},
   {t:"0:28.9", type:"action", who:"wolf", pose:"pant", loop:"pant"},
-  {t:"0:29", type:"voice", id:"V05"},
-  {t:"0:32", type:"voice", id:"V06"},
+  {t:"0:29", type:"voice", id:"V05", eyes:"angry", mouth:"open"},
+  {t:"0:32", type:"voice", id:"V06", eyes:"shift", mouth:"open"},
   {t:"0:32", type:"action", who:"red", pose:"deny", loop:"bob"},
   {t:"0:32.4", type:"sfx",   id:"S05"},
   {t:"0:32.4", type:"action", who:"red", pose:"run", x:-220, y:660, mv:1.2, loop:"run"},
@@ -290,7 +290,7 @@ const TIMELINE = [
   {t:"0:41", type:"action", who:"fairy", pose:"mosquito", loop:"chase", x:1000, mv:0.6},
   {t:"0:42", type:"sfx",   id:"S08"},
   {t:"0:42", type:"action", who:"fairy", pose:"clap", loop:null},
-  {t:"0:43", type:"voice", id:"V07"},
+  {t:"0:43", type:"voice", id:"V07", eyes:"wide", mouth:"o"},
   {t:"0:43", type:"action", who:"fairy", pose:"huh"},
   {t:"0:44", type:"narr",  id:"N06"},
   {t:"0:44", type:"action", who:"fairy", pose:"wiggle", loop:"wiggle"},
@@ -344,7 +344,7 @@ const TIMELINE = [
   {t:"1:16", type:"action", who:"teller", pose:"read", loop:"blink"},
   {t:"1:30", type:"action", who:"teller", pose:"sigh", loop:"breathe"},               // 鐘聲響起 → 嘆氣
   {t:"1:04", type:"sfx",   id:"S10"},
-  {t:"1:04", type:"voice", id:"V09"},
+  {t:"1:04", type:"voice", id:"V09", eyes:"closed", mouth:"open"},
   {t:"1:04", type:"action", who:"prince", vis:true, x:-180, y:680, pose:"walk", loop:"walk"},
   {t:"1:04", type:"action", who:"prince", x:860, mv:1.0, loop:"walk", loopDur:1.0},
   {t:"1:04", type:"action", who:"guardA", vis:true, x:-180, y:640, pose:"stand", loop:"walk", loopDur:0.8},
@@ -362,14 +362,14 @@ const TIMELINE = [
   {t:"1:10", type:"action", who:"wolf", x:1750, mv:2.4},
   {t:"1:10", type:"action", who:"red", vis:true, x:-160, y:560, pose:"run", loop:"run"},
   {t:"1:10", type:"action", who:"red", x:1900, mv:2.4},
-  {t:"1:10", type:"voice", id:"V10"},
-  {t:"1:11", type:"voice", id:"V11"},
+  {t:"1:10", type:"voice", id:"V10", eyes:"angry", mouth:"open"},
+  {t:"1:11", type:"voice", id:"V11", eyes:"wide", mouth:"open"},
   {t:"1:13", type:"narr",  id:"N10"},
   {t:"1:13", type:"action", who:["prince","cindy"], pose:"turnLook", loop:null, face:1},   // 愣住，轉頭看著他們跑遠
   {t:"1:13", type:"action", who:["guardA","guardB"], pose:"turnLook", loop:null, face:1},
   {t:"1:13", type:"action", who:["wolf","red"], vis:false},
   {t:"1:14.6", type:"action", who:["prince","cindy","guardA","guardB"], front:false, pose:"stand", loop:"bob"},
-  {t:"1:16", type:"voice", id:"V12"},
+  {t:"1:16", type:"voice", id:"V12", eyes:"happy", mouth:"open"},
   {t:"1:16", type:"action", who:["prince","cindy"], pose:"cheer"},
   {t:"1:16", type:"action", who:["d1","d2","d3"], vis:true, form:"ball", mv:0.9, pose:"run", loop:"run", loopDur:0.9},
   {t:"1:16", type:"action", who:["cindy","prince"], form:"ball", mv:0.9, loop:"bob"},   // 兩人也站進舞蹈隊形
@@ -387,23 +387,23 @@ const TIMELINE = [
   {t:"1:19.2", type:"action", who:"guardA", pose:"stand", loop:"idle"},
   {t:"1:19.2", type:"action", who:"guardB", pose:"stand", loop:"idle"},
   {t:"1:19.2", type:"action", who:"teller", pose:"read", loop:"idle"},
-  {t:"1:22", type:"voice", id:"V13"},
+  {t:"1:22", type:"voice", id:"V13", eyes:"worried", mouth:"open"},
   {t:"1:22", type:"action", who:"cindy", pose:"hurry", loop:"bob"},
-  {t:"1:24", type:"voice", id:"V14"},
+  {t:"1:24", type:"voice", id:"V14", eyes:"wide", mouth:"open"},
   {t:"1:24", type:"action", who:"prince", pose:"shock", loop:"react"},
   {t:"1:24", type:"action", who:"guardA", pose:"stand", loop:"watch", face:-1},
   {t:"1:24", type:"action", who:"guardB", pose:"stand", loop:"watch", face:-1},
   {t:"1:24", type:"action", who:"teller", pose:"read", loop:"idle"},
-  {t:"1:25", type:"voice", id:"V15"},
+  {t:"1:25", type:"voice", id:"V15", eyes:"shift", mouth:"open"},
   {t:"1:25", type:"action", who:"cindy", pose:"drive", loop:"drive"},
   {t:"1:25.4", type:"action", who:"prince", pose:"confused", loop:"bob"},
-  {t:"1:28", type:"voice", id:"V16"},
+  {t:"1:28", type:"voice", id:"V16", eyes:"wide", mouth:"open"},
   {t:"1:28", type:"action", who:"prince", pose:"loud", loop:"shake"},
   {t:"1:30", type:"narr",  id:"N12"},
   {t:"1:30", type:"sfx",   id:"S13"},
   {t:"1:30", type:"action", who:"cindy", pose:"flee", loop:"run", x:180, mv:3.2, face:-1},
   {t:"1:30", type:"action", who:"prince", pose:"reach", loop:null},
-  {t:"1:34", type:"voice", id:"V17"},
+  {t:"1:34", type:"voice", id:"V17", eyes:"wide", mouth:"open"},
   {t:"1:34", type:"action", who:"cindy", pose:"reach", face:1, loop:null},
   {t:"1:35", type:"action", who:"spare", vis:true, x:800, y:690, mv:0.5, drop:440, rot:200},   // 備用鞋從後台丟出
   {t:"1:35.5", type:"sfx",   id:"S14"},
@@ -421,7 +421,7 @@ const TIMELINE = [
 
   /* ═══ 幕 5　試鞋（1:41–2:12）═══ */
   {t:"1:41", type:"narr",  id:"N13"},
-  {t:"1:42", type:"voice", id:"V18"},
+  {t:"1:42", type:"voice", id:"V18", eyes:"angry", mouth:"open"},
   {t:"1:42", type:"action", who:"prince", pose:"fist", loop:null, blend:1.0},  // 慢慢直起腰
   {t:"1:42", type:"action", who:"guardA", x:700, y:660, mv:0.6, pose:"present", loop:null, face:1},
   {t:"1:42.4", type:"action", who:"spare", attach:"guardA", anchor:"handR", dx:0, dy:-10, mv:0.3},
@@ -438,7 +438,7 @@ const TIMELINE = [
   {t:"1:44", type:"action", who:"dad", x:160, mv:0.8},
   {t:"1:44.6", type:"action", who:"sis1", pose:"tryShoe", loop:null},
   {t:"1:44.8", type:"action", who:"spare", attach:"sis1", anchor:"footL", dx:-30, dy:4, rot:0, mv:0.3},
-  {t:"1:46", type:"voice", id:"V19"},
+  {t:"1:46", type:"voice", id:"V19", eyes:"angry", mouth:"open"},
   {t:"1:46", type:"action", who:"sis1", pose:"proud", loop:"bob"},
   {t:"1:47", type:"action", who:"prince", pose:"shakeHead", loop:"shakeHead", face:-1},
   {t:"1:47.3", type:"action", who:"guardA", x:640, mv:0.4, pose:"lift", loop:null},
@@ -451,7 +451,7 @@ const TIMELINE = [
   {t:"1:50", type:"action", who:"spare", attach:"guardA", anchor:"handR", dx:0, dy:-10, mv:0.3},
   {t:"1:50", type:"action", who:"sis1", x:230, mv:0.5, pose:"pout", loop:"walk", loopDur:0.5},
   {t:"1:50.6", type:"action", who:"sis2", x:560, mv:0.6, pose:"elegant", loop:"walk", loopDur:0.6},
-  {t:"1:52", type:"voice", id:"V20"},
+  {t:"1:52", type:"voice", id:"V20", eyes:"closed", mouth:"open"},
   {t:"1:52.4", type:"action", who:"sis2", pose:"tryShoe", loop:null},
   {t:"1:52.5", type:"action", who:"spare", attach:"sis2", anchor:"footL", dx:0, dy:4, mv:0.3},
   {t:"1:53", type:"action", who:"sis2", pose:"elegant", loop:"walk", x:580, mv:0.5, loopDur:0.5},
@@ -485,8 +485,8 @@ const TIMELINE = [
   {t:"1:57.6", type:"action", who:"guardA", pose:"stand", loop:"watch", face:1},
   {t:"1:57.6", type:"action", who:"guardB", pose:"stand", loop:"watch", face:1},
   {t:"1:57.6", type:"action", who:"teller", pose:"read", loop:"idle"},
-  {t:"1:58", type:"voice", id:"V21"},
-  {t:"2:00", type:"voice", id:"V22"},
+  {t:"1:58", type:"voice", id:"V21", eyes:"flat", mouth:"flat"},
+  {t:"2:00", type:"voice", id:"V22", eyes:"shift", mouth:"flat"},
   {t:"2:00", type:"action", who:"dad", pose:"shrug", loop:"tremble"},
   {t:"2:00", type:"action", who:"guardA", pose:"stand", loop:"react"},
   {t:"2:00", type:"action", who:"guardB", pose:"stand", loop:"react"},
@@ -550,17 +550,17 @@ const TIMELINE = [
   {t:"2:22.5", type:"action", who:"prince", pose:"caught", loop:null, x:900, mv:0.2},
   {t:"2:22.5", type:"action", who:"guardA", pose:"fly", loop:"spin", x:1700, y:520, mv:0.8, arc:150}, // 甲被撞飛
   {t:"2:23.4", type:"action", who:"guardB", pose:"smug", loop:"bob"},
-  {t:"2:24", type:"voice", id:"V23"},
+  {t:"2:24", type:"voice", id:"V23", eyes:"happy", mouth:"open"},
   {t:"2:25", type:"action", who:"cindy", pose:"evil", front:true, loop:null, x:700, mv:0.3},
   {t:"2:25.5", type:"action", who:"cindy", pose:"snap", loop:null},
   {t:"2:25.8", type:"action", who:"all", form:"finale", mv:1.0, pose:"run", loop:"run", loopDur:1.0, vis:true, front:true}, // 全班 30 人衝上台
   {t:"2:26.8", type:"action", who:"all", pose:"stand", loop:"bob", front:true},
-  {t:"2:26", type:"voice", id:"V24"},
+  {t:"2:26", type:"voice", id:"V24", eyes:"worried", mouth:"o"},
   {t:"2:26.2", type:"action", who:"wolf", pose:"whisper", loop:null},
-  {t:"2:27", type:"voice", id:"V25"},
+  {t:"2:27", type:"voice", id:"V25", eyes:"flat", mouth:"flat"},
   {t:"2:27.2", type:"action", who:"red", pose:"shrug", loop:null},
   {t:"2:29", type:"narr",  id:"N22"},
-  {t:"2:30", type:"voice", id:"V26"},
+  {t:"2:30", type:"voice", id:"V26", eyes:"evil", mouth:"open"},
   {t:"2:30", type:"action", who:"cindy", pose:"command", loop:null},
   {t:"2:30", type:"action", who:"all", pose:"freeze", loop:null},            // 全場定格
   {t:"2:30", type:"sfx",   id:"S20"},
@@ -1081,6 +1081,24 @@ function resolveWho(w){
   if(w==="all") return ACTORS.filter(n=>n!=="teller");
   return Array.isArray(w)? w : [w];
 }
+// 某個角色在 T 時刻是否正在講話（且該台詞有表情標註）→ 回傳表情
+let VOICE_FACE = null;
+function voiceFaceAt(who, T){
+  if(!VOICE_FACE){
+    VOICE_FACE = {};
+    for(const e of TIMELINE){
+      if(e.type!=="voice" || !e.eyes) continue;
+      const a=AUDIO[e.id]; if(!a||!a.who) continue;
+      for(const w of a.who){
+        (VOICE_FACE[w]=VOICE_FACE[w]||[]).push({t0:e._t-0.1, t1:e._t+(AUDIO_DUR[e.id]||1)+0.25, eyes:e.eyes, mouth:e.mouth});
+      }
+    }
+  }
+  const list=VOICE_FACE[who]; if(!list) return null;
+  for(const v of list) if(T>=v.t0 && T<v.t1) return v;
+  return null;
+}
+
 /* 音訊對齊：把「有聲音的台詞」依實際音檔長度排開，動作與音效跟著台詞走。
    做法：依劇本順序掃過，講話中的台詞會佔住一段時間；下一筆事件若落在佔用區間內，
    就往後推到講完之後（gap 秒）。所以動畫會「等」聲音，不會相衝。
@@ -1088,7 +1106,12 @@ function resolveWho(w){
 function alignAudio(){
   const gap = ALIGN.gap;
   let busyUntil = 0;      // 目前講到幾秒
-  for(const e of TIMELINE){
+  // 依劇本時間排序；同一時間點時，動作／音效先處理、台詞後處理，
+  // 這樣角色會「先登場再講話」，而不是被自己的台詞推到後面。
+  const PRI = {action:0, sfx:1, dance:2, narr:3, voice:3};
+  const order = TIMELINE.map((e,i)=>({e, i, want:sec(e.t)}))
+    .sort((a,b)=> a.want-b.want || (PRI[a.e.type]??9)-(PRI[b.e.type]??9) || a.i-b.i);
+  for(const {e} of order){
     const want = sec(e.t);
     const dur = (e.type==="narr"||e.type==="voice") ? (AUDIO_DUR[e.id]||0) : 0;
     let t = want;
@@ -1101,6 +1124,8 @@ function alignAudio(){
       if(t < busyUntil) t = busyUntil;
       e._t = t;
       if(e.type==="dance") busyUntil = t;   // 跳舞本身不佔時間
+      // 大型進場（form 隊形）要等大家跑到位，後面的台詞才有意義
+      if(e.form) busyUntil = Math.max(busyUntil, t + (e.mv||0.4));
     }
   }
 }
@@ -1155,7 +1180,7 @@ function compile(){
 }
 let FILM_TOTAL = 0;
 
-function evalTrack(tr, init, T, kind, seed){
+function evalTrack(tr, init, T, kind, seed, name){
   let i=-1; for(let k=0;k<tr.length;k++){ if(tr[k].t<=T) i=k; else break; }
   const cur = i>=0? tr[i] : null, prev = i>0? tr[i-1] : null;
   const to = cur? cur._st : init, from = prev? prev._st : init;
@@ -1175,6 +1200,12 @@ function evalTrack(tr, init, T, kind, seed){
   NUM_POSE.forEach(f=>{ s[f]=lerp(pp[f],cp[f],kb); });
   s.eyes = (kb<0.5? pp.eyes : cp.eyes); s.mouth = (kb<0.5? pp.mouth : cp.mouth);
   if(cur && cur.eyes) s.eyes = cur.eyes; if(cur && cur.mouth) s.mouth = cur.mouth;
+  // 台詞的表情標註：整句台詞期間都優先（不只在那個時間點），
+  // 否則同時間點的動作條目會把表情蓋掉。
+  if(s.vis && kind==="actor"){
+    const v = voiceFaceAt(name, T);
+    if(v){ s.eyes=v.eyes; s.mouth=v.mouth; }
+  }
   if(cur && cur.loop && LOOPS[cur.loop]){
     const ld = cur.loopDur!==undefined? cur.loopDur : Infinity;
     if(local<=ld) LOOPS[cur.loop](s, local + (s.seed||0));
@@ -1364,10 +1395,23 @@ function render(f){
   // 角色
   for(const n of ACTORS){
     const seed = n==="teller"? 0 : (ACTORS.indexOf(n)%7)*0.9;
-    const {s} = evalTrack(tracks.actor[n]||[], INIT[n], T, "actor", seed);
+    const {s} = evalTrack(tracks.actor[n]||[], INIT[n], T, "actor", seed, n);
     // 走出舞台兩側（幕布外）就自動隱藏：退場不必逐筆補 vis:false，
-    // 也避免「人站在舞台外卻還看得見」
-    if(s.vis && (s.x < -60 || s.x > 1660)) s.vis = false;
+    // 也避免「人站在舞台外卻還看得見」。
+    // 例外：正在「走進場」的過渡（目標位置在舞台內）要保持可見，
+    // 否則從場外走到定位的整段路都看不見人。
+    if(s.vis && (s.x < -60 || s.x > 1660)){
+      const tr = tracks.actor[n];
+      let j=-1; for(let k=0;k<tr.length;k++){ if(tr[k].t<=T) j=k; else break; }
+      const cur = j>=0? tr[j] : null;
+      // 進場 = 起點在場外、終點在場內；退場（起點場內、終點場外）照常隱藏
+      let entering = false;
+      if(cur && cur._st && cur._st.vis===true && cur._st.x>=-60 && cur._st.x<=1660 && cur.mv!==undefined){
+        const from = j>0? tr[j-1]._st : INIT[n];
+        entering = from && (from.x < -60 || from.x > 1660);
+      }
+      if(!entering) s.vis = false;
+    }
     if(dance && (dance.id==="D1"? DANCERS1.includes(n) : n!=="teller")) LOOPS.dance(s, d);
     states[n]=s;
   }
