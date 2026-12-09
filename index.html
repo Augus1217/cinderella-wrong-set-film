@@ -173,10 +173,11 @@ const AUDIO = {
   S19:{src:null,name:"疊東西咚"}, S20:{src:null,name:"唱片刮停"}, S21:{src:null,name:"舞曲前奏 4 拍"},
   S22:{src:null,name:"全班舞音樂"}
 };
-// 真音檔：Gemini 3.8 Flash TTS 生成，24 kHz 單聲道 WAV，檔名 audio/<ID>.wav。
+// 真音檔：Gemini 3.8 Flash TTS 生成，24 kHz 單聲道，檔名 audio/<ID>.mp3（64 kbps）。
+// 原始 WAV 保留在 audio_wav_backup/，要重新壓縮或剪輯時用。
 // 新增或替換某句：把檔案丟進 audio/ 並確認 ID 在下面清單裡（空白分隔）。
 // 清單留空 = 全部用 TTS／合成音，瀏覽器不會去抓 audio/，Console 不會有一堆 404。
-const AUDIO_EXT = "wav";
+const AUDIO_EXT = "mp3";
 // 各音檔實測長度（秒，ffprobe 量出來的）。改音檔後重跑 tools/measure_audio.py 更新。
 const AUDIO_DUR = {
   N01:8.53, N02:3.77, N03:1.88, N04:2.08, N05:5.34, N06:5.32, N07:2.57, N08:3.14, N09:5.2, N10:2.38, N11:4.45, N12:4.05,

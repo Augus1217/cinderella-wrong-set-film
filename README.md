@@ -13,7 +13,8 @@
 
 ## 聲音
 
-`audio/` 內 50 個 WAV（24 kHz 單聲道），由 Gemini 3.8 Flash TTS 生成。
+`audio/` 內 50 個 MP3（24 kHz 單聲道，64 kbps），由 Gemini 3.8 Flash TTS 生成。
+原始 WAV 保留在 `audio_wav_backup/`（要重新剪輯或壓縮時用）。
 全部存在時不需要瀏覽器語音引擎（Linux 上的 Brave 沒有）。
 
 | 角色 | 音色 | 角色 | 音色 |
@@ -31,7 +32,8 @@
 
 ### 換／補音檔
 
-1. 檔案丟進 `audio/`，檔名 `<ID>.wav`（N01…N22、V01…V28）。
+1. 檔案丟進 `audio/`，檔名 `<ID>.mp3`（N01…N22、V01…V28）。
+   副檔名在 `index.html` 的 `AUDIO_EXT` 設定。
 2. 確認 ID 在 `index.html` 的 `AUDIO_FILES` 清單裡。
 3. 跑 `python3 tools/measure_audio.py`，把印出的 `AUDIO_DUR` 表貼回去（對齊要用實測長度）。
 
