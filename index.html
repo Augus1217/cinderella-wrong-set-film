@@ -644,7 +644,7 @@ const PROP_NAMES = Object.keys(PROPS);
 
 /* ───────────────────────── 7. 姿勢表 ─────────────────────────
    armL/armR/legL/legR = 向外抬的角度；lean = 身體傾斜；tilt = 頭；bdy = 身體下沉 */
-const P = (o)=>Object.assign({armL:0,armR:0,legL:0,legR:0,lean:0,tilt:0,bdy:0,sqx:1,sqy:1,eyes:"open",mouth:"smile"},o);
+const P = (o)=>Object.assign({armL:0,armR:0,legL:0,legR:0,lean:0,bend:0,tilt:0,bdy:0,sqx:1,sqy:1,eyes:"open",mouth:"smile"},o);
 const POSES = {
   stand:P({}), sleep:P({lean:88,armL:120,armR:70,tilt:20,bdy:44,eyes:"closed",mouth:"none"}),
   startled:P({armL:150,armR:150,bdy:-16,eyes:"wide",mouth:"open"}),
@@ -672,7 +672,7 @@ const POSES = {
   loud:P({armL:152,armR:152,eyes:"wide",mouth:"open"}), flee:P({lean:18,armL:122,armR:122,eyes:"wide",mouth:"open"}),
   reach:P({armR:162,lean:10,eyes:"wide",mouth:"open"}), pickup:P({lean:50,armR:62,bdy:22,mouth:"flat"}),
   sniff:P({armR:136,tilt:12,eyes:"closed"}), collapse:P({armR:136,eyes:"stun",mouth:"grit"}),
-  bendback:P({lean:-78,armL:40,armR:40,eyes:"stun",mouth:"grit"}), fist:P({armR:172,lean:-6,eyes:"angry",mouth:"open"}),
+  bendback:P({lean:0,bend:62,armL:34,armR:34,eyes:"stun",mouth:"grit"}),   // 直挺挺向後彎腰：腳站著，上半身後仰 fist:P({armR:172,lean:-6,eyes:"angry",mouth:"open"}),
   horn:P({armL:102,armR:102,eyes:"closed",mouth:"flat"}), tryShoe:P({lean:-14,legL:52,armL:40,armR:40,bdy:6}),
   proud:P({armR:100,legL:52,tilt:8,eyes:"happy"}), pout:P({armL:40,armR:40,tilt:-10,eyes:"angry",mouth:"frown"}),
   shakeHead:P({eyes:"closed",mouth:"flat"}), lift:P({armL:82,armR:82,lean:12,eyes:"flat",mouth:"flat"}),
@@ -1014,10 +1014,11 @@ const A = {};   // 角色 DOM
 function buildActor(n){
   const c=CAST[n]; const root=el("g",{id:"actor_"+n},L.actors); const lean=el("g",null,root);
   const back=el("g",null,lean), legL=el("g",{transform:`translate(${HIP.L})`},lean), legR=el("g",{transform:`translate(${HIP.R})`},lean);
-  const body=el("g",null,lean), armL=el("g",null,lean), armR=el("g",null,lean), head=el("g",null,lean);
+  const upper=el("g",null,lean);   // 上半身群組（可獨立後仰）
+  const body=el("g",null,upper), armL=el("g",null,upper), armR=el("g",null,upper), head=el("g",null,upper);
   legL.innerHTML=drawLeg(c); legR.innerHTML=drawLeg(c);
   const shadow=el("ellipse",{rx:52,ry:13,fill:"url(#gShadow)"},L.shadows);
-  A[n]={root,lean,back,legL,legR,body,armL,armR,head,shadow,key:"",footKey:"",c};
+  A[n]={root,lean,back,legL,legR,body,armL,armR,head,upper,shadow,key:"",footKey:"",c};
   A[n].footL=legL.querySelector(".foot"); A[n].footR=legR.querySelector(".foot");
 }
 ACTORS.forEach(buildActor);
@@ -1034,6 +1035,9 @@ function applyActor(n,s){
   const sc=c.scale*(s.scale||1), fx=s.face*(s.sqx??1), fy=s.sqy??1;
   a.root.setAttribute("transform",`translate(${s.x.toFixed(1)},${s.y.toFixed(1)}) scale(${(fx*sc).toFixed(3)},${(fy*sc).toFixed(3)}) rotate(${(s.rot||0).toFixed(1)})`);
   a.lean.setAttribute("transform",`translate(0,${((s.bdy||0)+(s.dy||0)).toFixed(1)}) rotate(${s.lean.toFixed(1)},0,-84)`);
+  // bend：只後仰上半身（軀幹、手、頭），腿保持站立 —— 「直挺挺向後彎腰」
+  const bq=(s.bend||0);
+  if(a.upper) a.upper.setAttribute("transform",`rotate(${bq.toFixed(1)},0,-104)`);
   a.armL.setAttribute("transform",`translate(${SH.L}) rotate(${s.armL.toFixed(1)})`);
   a.armR.setAttribute("transform",`translate(${SH.R}) rotate(${(-s.armR).toFixed(1)})`);
   a.legL.setAttribute("transform",`translate(${HIP.L}) rotate(${s.legL.toFixed(1)})`);
@@ -1073,7 +1077,7 @@ PROP_NAMES.forEach(buildProp);
 
 /* ───────────────────────── 11. 軌道編譯（把 TIMELINE 變成可查表的狀態） ───────────────────────── */
 const ACT_FIELDS = ["x","y","face","vis","pose","loop","loopDur","front","costume","footL","footR","scale"];
-const PROP_FIELDS = ["x","y","rot","vis","attach","anchor","dx","dy"];const NUM_POSE = ["armL","armR","legL","legR","lean","tilt","bdy","sqx","sqy"];
+const PROP_FIELDS = ["x","y","rot","vis","attach","anchor","dx","dy"];const NUM_POSE = ["armL","armR","legL","legR","lean","bend","tilt","bdy","sqx","sqy"];
 const tracks = {actor:{}, prop:{}, camera:[]};
 const DANCES = [];
 function resolveWho(w){
