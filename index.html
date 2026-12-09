@@ -224,7 +224,7 @@ const TIMELINE = [
   {t:"0:14", type:"action", who:"sis2", pose:"demand", loop:"bob"},
   {t:"0:16", type:"narr",  id:"N03"},
   {t:"0:16", type:"action", who:"cindy", pose:"sweep", loop:"sweep", front:false},   // 旁白說「從不抱怨」時她還在掃地
-  {t:"0:18", type:"action", who:"cindy", pose:"deadpan", front:true, loop:"blink"},   // 面無表情看觀眾，停 2 秒
+  {t:"0:18", type:"action", who:"cindy", pose:"deadpan", front:true, loop:"blink", hold:1.9},   // 面無表情看觀眾，停 2 秒
   {t:"0:18", type:"action", who:"broom", dx:44, dy:-30},                          // 掃把移開，不要擋住臉
   {t:"0:18", type:"action", who:["dad","sis1","sis2"], loop:null},
   {t:"0:20", type:"action", who:"dad",  pose:"grab", x:400, mv:0.3, loop:null},
@@ -1130,6 +1130,8 @@ function alignAudio(){
     } else {
       // 動作、音效、跳舞：不能落在講話中段（會蓋掉台詞），推到講完
       if(t < busyUntil) t = busyUntil;
+      // hold：這個動作做完後，至少留這麼久才換下一個（劇本寫的「停 2 秒」）
+      if(e.hold) busyUntil = Math.max(busyUntil, t + (e.mv||0.4) + e.hold);
       e._t = t;
       if(e.type==="dance") busyUntil = t;   // 跳舞本身不佔時間
       // 大型進場（form 隊形）要等大家跑到位，後面的台詞才有意義
