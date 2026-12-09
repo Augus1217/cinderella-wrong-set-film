@@ -87,6 +87,9 @@ tools/measure_audio.py  量音檔長度，產生 AUDIO_DUR 表
 
 ## 待辦
 
-- **V28 缺「石」字**：目前唸成「蔣介」，需用完整寫法「蔣介石」重新生成
-  （AI Studio 每日額度用盡時會失敗，可換帳號）。
+- **V28 缺「石」字**：目前 `audio/V28.mp3` 唸成「蔣介」，少了一個字。
+  劇本是諧音梗「講解時 → 蔣介石」，少這個字梗就成立不了。
+  修法：AI Studio 用完整寫法「啊？蔣？」重新生成（音色 Daro），
+  轉 MP3 後覆蓋 `audio/V28.mp3`，再跑 `python3 tools/measure_audio.py` 更新 `AUDIO_DUR`。
+  註：linaugus499 帳號每日額度已用盡，需切到 imdorami 帳號。
 - 音效 S01–S22 仍是 Web Audio 合成音，可換成真錄音（`AUDIO` 表填 `src`）。

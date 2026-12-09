@@ -309,11 +309,11 @@ const TIMELINE = [
   {t:"0:51", type:"action", who:"fairy", pose:"wiggle", loop:"wiggle", face:1},
   {t:"0:53.5", type:"action", who:"fairy", pose:"shake", loop:"shake", x:1010, mv:0.3},
   {t:"0:54.6", type:"action", who:"slip", vis:true, x:1060, y:690, mv:0.4, drop:70},
-  {t:"0:56", type:"narr",  id:"N08", delay:1},
+  {t:"0:56", type:"narr",  id:"N08", delay:0.6},                       // 「……一隻。水晶鞋。」
   {t:"0:56", type:"action", who:"fairy", pose:"shrug", loop:null},
-  {t:"0:56.5", type:"action", who:"cindy", x:820, mv:0.5, pose:"walk", loop:"walk", loopDur:0.5},
-  {t:"0:57", type:"action", who:"slip", vis:false},
-  {t:"0:57", type:"action", who:"cindy", footL:"slip", pose:"showFoot", loop:"bob"},
+  {t:"0:56.6", type:"action", who:"cindy", x:860, mv:0.5, pose:"walk", loop:"walk", loopDur:0.5},
+  {t:"0:59.4", type:"action", who:"slip", vis:false},                   // 旁白講完才穿上
+  {t:"0:59.4", type:"action", who:"cindy", footL:"slip", pose:"showFoot", loop:"bob"},
   {t:"0:57.5", type:"action", who:"sidekick", vis:true, x:1700, y:670, pose:"walk", loop:"walk", loopDur:1.2},
   {t:"0:57.5", type:"action", who:"sidekick", x:1330, mv:1.2},
   {t:"0:59", type:"voice", id:"V27"},                              // 仙女：「我接下來講解時一定要聽」
@@ -1188,17 +1188,34 @@ function swapWindow(){
 function closeupAt(T){
   for(const c of CLOSEUPS){ const a=sec(c.t0), b=sec(c.t1); if(T>=a && T<b) return c.who; }
   const w=swapWindow(); if(w && T>=w.t0 && T<w.t1) return "dad";
+  // 「一隻。水晶鞋。」→ 放大那隻孤零零的夾腳拖
+  const n8=TIMELINE.find(e=>e.id==="N08");
+  if(n8){ const a=n8._t+(n8.delay||0)-0.3; if(T>=a && T<a+3.4) return "prop:slip"; }
   return null;
 }
 function cuFade(T){
   for(const c of CLOSEUPS){ const a=sec(c.t0), b=sec(c.t1); if(T>=a && T<b) return Math.min(1,(T-a)/0.18,(b-T)/0.25); }
   const w=swapWindow(); if(w && T>=w.t0 && T<w.t1) return Math.min(1,(T-w.t0)/0.18,(w.t1-T)/0.25);
+  const n8=TIMELINE.find(e=>e.id==="N08");
+  if(n8){ const a=n8._t+(n8.delay||0)-0.3; if(T>=a && T<a+3.4) return Math.min(1,(T-a)/0.18,(a+3.4-T)/0.25); }
   return 0;
 }
 function renderFX(T, inDance, d, dancerNames){
   // 臉部特寫框
   const cu = closeupAt(T);
   if(cu){
+    if(cu.startsWith("prop:")){
+      const pn=cu.slice(5), g=PR[pn], s=states[pn]||null;
+      const key="prop:"+pn+"|"+T.toFixed(1);
+      if(CLOSEUP.id!==key){
+        CLOSEUP.id=key;
+        $("cuBody").innerHTML = `<g transform="translate(0,10)">${g.innerHTML}</g>`;
+      }
+      CLOSEUP.g.setAttribute("display","inline");
+      CLOSEUP.g.setAttribute("transform","translate(210,236)");
+      $("cuBody").setAttribute("transform","scale(2.4)");
+      CLOSEUP.g.setAttribute("opacity", cuFade(T).toFixed(2));
+    } else {
     const s=states[cu];
     if(s && s.vis){
       const k=2.6, cx=cu==="cindy"?210:1300, cy=236;
@@ -1213,6 +1230,7 @@ function renderFX(T, inDance, d, dancerNames){
       }
       body.setAttribute("transform",`scale(${k})`);
       CLOSEUP.g.setAttribute("opacity", cuFade(T).toFixed(2));
+    }
     }
   } else { CLOSEUP.g.setAttribute("display","none"); CLOSEUP.id=null; }
   // Zzz：只在開場（0–7.6 秒，灰姑娘睡著）時飄
