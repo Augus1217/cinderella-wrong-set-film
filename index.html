@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>灰姑娘（走錯棚版）— 網頁短片</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314161c'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f8d6bb'/%3E%3Cpath d='M8 30q0-10 8-10t8 10z' fill='%238fd3ff'/%3E%3C/svg%3E">
 <style>
   :root{ --bar:#14161c; --ink:#e9ecf2; --dim:#9aa3b5; --acc:#ffd166; }
   *{box-sizing:border-box}
@@ -150,9 +151,11 @@ const AUDIO = {
   S19:{src:null,name:"疊東西咚"}, S20:{src:null,name:"唱片刮停"}, S21:{src:null,name:"舞曲前奏 4 拍"},
   S22:{src:null,name:"全班舞音樂"}
 };
-// 旁白和角色配音預設去 audio/ 資料夾找檔案（用 make_audio.py 產生，或放同學的真錄音，檔名例如 audio/V04.mp3）。
-// 找不到檔案時會自動改用瀏覽器語音，所以沒有 audio 資料夾也能播。
-for(const id in AUDIO){ if(/^[NV]\d\d$/.test(id) && !AUDIO[id].src) AUDIO[id].src = "audio/"+id+".mp3"; }
+// 有真音檔的 ID 清單：把 ID 填進來（空白分隔即可），檔案放 audio/<ID>.mp3，例如 "N01 V04 V26"。
+// 留空 = 全部用 TTS／合成音，瀏覽器不會去抓 audio/，Console 不會有一堆 404。
+// （也可以在 AUDIO 表裡直接寫 src，兩種方式都吃。）
+const AUDIO_FILES = "";
+AUDIO_FILES.trim().split(/\s+/).filter(Boolean).forEach(id=>{ if(AUDIO[id]) AUDIO[id].src = "audio/"+id+".mp3"; });
 
 /* ───────────────────────── 3. 時間軸（唯一節奏來源） ─────────────────────────
    欄位：t = 劇本時間 "mm:ss"（可寫小數，如 "0:07.6"）；type = action | narr | voice | sfx | dance | camera
