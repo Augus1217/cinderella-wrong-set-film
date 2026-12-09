@@ -372,8 +372,8 @@ const TIMELINE = [
   {t:"1:18", type:"narr",  id:"N11"},
   {t:"1:18", type:"action", who:["d1","d2","d3","prince","cindy"], pose:"freeze", loop:null},
   {t:"1:19", type:"action", who:["d1","d2","d3"], form:"wings", mv:1.0, pose:"walk", loop:"walk", loopDur:1.0},
-  {t:"1:19", type:"action", who:["guardA","guardB"], x:1250, mv:1.0, pose:"stand", loop:null},
-  {t:"1:19", type:"action", who:["guardA","guardB"], y:640},
+  {t:"1:19", type:"action", who:"guardA", x:1300, y:640, mv:1.0, pose:"stand", loop:null},
+  {t:"1:19", type:"action", who:"guardB", x:1500, y:640, mv:1.0, pose:"stand", loop:null},
   {t:"1:19.2", type:"action", who:"cindy", pose:"stand", face:1},
   {t:"1:19.2", type:"action", who:"prince", pose:"stand", face:-1},
   {t:"1:22", type:"voice", id:"V13"},
@@ -519,7 +519,7 @@ const TIMELINE = [
   {t:"2:22.5", type:"action", who:"guardB", pose:"catch", loop:null},       // 乙搶先一步精準接住
   {t:"2:22.4", type:"action", who:["bucketA","basin","bucketB"], vis:false},  // 水桶散落
   {t:"2:22.5", type:"action", who:"prince", pose:"caught", loop:null, x:900, mv:0.2},
-  {t:"2:22.5", type:"action", who:"guardA", pose:"fly", loop:"spin", x:1750, y:300, mv:0.8, arc:260}, // 甲被撞飛
+  {t:"2:22.5", type:"action", who:"guardA", pose:"fly", loop:"spin", x:1700, y:520, mv:0.8, arc:150}, // 甲被撞飛
   {t:"2:23.4", type:"action", who:"guardB", pose:"smug", loop:"bob"},
   {t:"2:24", type:"voice", id:"V23"},
   {t:"2:25", type:"action", who:"cindy", pose:"evil", front:true, loop:null, x:700, mv:0.3},
@@ -1319,6 +1319,9 @@ function render(f){
   for(const n of ACTORS){
     const seed = n==="teller"? 0 : (ACTORS.indexOf(n)%7)*0.9;
     const {s} = evalTrack(tracks.actor[n]||[], INIT[n], T, "actor", seed);
+    // 走出舞台兩側（幕布外）就自動隱藏：退場不必逐筆補 vis:false，
+    // 也避免「人站在舞台外卻還看得見」
+    if(s.vis && (s.x < -60 || s.x > 1660)) s.vis = false;
     if(dance && (dance.id==="D1"? DANCERS1.includes(n) : n!=="teller")) LOOPS.dance(s, d);
     states[n]=s;
   }
