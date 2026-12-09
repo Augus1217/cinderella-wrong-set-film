@@ -273,7 +273,7 @@ const TIMELINE = [
   {t:"0:45.6", type:"action", who:"cindy", pose:"disgust"},
   {t:"0:47", type:"action", who:"fairy", pose:"present", loop:"bob", face:-1},
   {t:"0:47", type:"action", who:"frame", vis:true, attach:"fairy", anchor:"handR", dx:0, dy:-20},
-  {t:"0:48", type:"action", who:"frame", attach:"cindy", anchor:"handR", dx:0, dy:-20, mv:0.4, drop:60},
+  {t:"0:48", type:"action", who:"frame", attach:"cindy", anchor:"handR", dx:34, dy:-34, mv:0.4, drop:60},   // 舉在臉的斜前方，不擋臉
   {t:"0:48", type:"action", who:"fairy", pose:"wiggle", loop:"wiggle"},
   {t:"0:48", type:"action", who:"cindy", pose:"look", loop:null},
   {t:"0:49", type:"sfx",   id:"S09"},
@@ -598,7 +598,7 @@ const POSES = {
   mosquito:P({armR:152,lean:5,mouth:"o"}), clap:P({armL:88,armR:88,lean:8,eyes:"angry",mouth:"flat"}),
   huh:P({tilt:18,eyes:"wide",mouth:"o"}), wiggle:P({armL:62,armR:62,eyes:"happy"}),
   pull:P({armL:60,armR:60,lean:22,mouth:"o"}), disgust:P({lean:-12,armL:20,armR:20,tilt:-10,eyes:"flat",mouth:"frown"}),
-  look:P({armR:122,mouth:"flat"}), twirl:P({armL:122,armR:122,eyes:"happy"}),
+  look:P({armR:74,armL:40,tilt:-8,mouth:"flat"}), twirl:P({armL:122,armR:122,eyes:"happy"}),
   showFoot:P({legL:36,armL:20,eyes:"happy"}), shrug:P({armL:56,armR:56,tilt:10,eyes:"worried",mouth:"flat"}),
   twelve:P({armL:166,armR:166}), flourish:P({armR:142,armL:20,lean:-14,eyes:"happy"}),
   slowmo:P({lean:10,armL:30,armR:30,eyes:"wide",mouth:"o"}), turnLook:P({tilt:-20,mouth:"flat"}),
@@ -647,7 +647,9 @@ const LOOPS = {
   pant:     (s,l)=>{ s.bdy += Math.sin(l*9)*4; s.lean += Math.sin(l*9)*3; },
   tremble:  (s,l)=>{ s.x += Math.sin(l*44)*2.2; s.tilt += Math.sin(l*44)*1.5; },
   chase:    (s,l)=>{ s.armR += Math.sin(l*13)*30; s.tilt += Math.sin(l*13)*10; s.x += Math.sin(l*6)*14; },
-  twirl:    (s,l)=>{ s.sqx = Math.cos(l*9); s.dy -= Math.abs(Math.sin(l*9))*10; },
+  twirl:    (s,l)=>{ // 轉圈：用水平翻轉營造旋轉感，最窄只到 0.35（不要變成一條線）
+                     const c=Math.cos(l*8); s.sqx = (c>=0?1:-1)*Math.max(0.35, Math.abs(c));
+                     s.dy -= Math.abs(Math.sin(l*8))*10; s.armL += Math.sin(l*8)*14; s.armR -= Math.sin(l*8)*14; },
   sway:     (s,l)=>{ s.lean += Math.sin(l*1.6)*4; s.dy += Math.sin(l*1.6)*3; },
   drive:    (s,l)=>{ s.armL += Math.sin(l*8)*10; s.armR += Math.cos(l*8)*10; s.tilt += Math.sin(l*8)*4; },
   shakeHead:(s,l)=>{ s.tilt += Math.sin(l*10)*14; },
