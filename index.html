@@ -128,7 +128,9 @@ const AUDIO = {
   V05:{src:null,who:["wolf"],tts:"小紅帽！你把三隻小豬藏到哪裡了？",lang:"zh-TW",pitch:0.7,rate:1.2},
   V06:{src:null,who:["red"],tts:"我沒有！",lang:"zh-TW",pitch:1.4,rate:1.2},
   V07:{src:null,who:["fairy"],tts:"咦？",lang:"zh-TW",pitch:1.6,rate:0.95},
-  V08:{src:null,who:["fairy"],tts:"應該可以吧？",lang:"zh-TW",pitch:1.5,rate:0.9},
+  V08:{src:null,who:["fairy"],tts:"應該可以吧？",lang:"zh-TW",pitch:1.5,rate:0.9},   // 劇本時間軸已刪此句，保留 ID 不播
+  V27:{src:null,who:["fairy"],tts:"我接下來講解時一定要聽。",lang:"zh-TW",pitch:1.5,rate:0.95},
+  V28:{src:null,who:["sidekick"],tts:"啊？蔣介？",lang:"zh-TW",pitch:0.8,rate:1.0},
   V09:{src:null,who:["prince"],tts:"哇——",lang:"zh-TW",pitch:0.9,rate:0.8},
   V10:{src:null,who:["wolf"],tts:"小豬到底在哪！",lang:"zh-TW",pitch:0.75,rate:1.25},
   V11:{src:null,who:["red"],tts:"別追了！",lang:"zh-TW",pitch:1.45,rate:1.25},
@@ -161,8 +163,19 @@ const AUDIO = {
 // 新增或替換某句：把檔案丟進 audio/ 並確認 ID 在下面清單裡（空白分隔）。
 // 清單留空 = 全部用 TTS／合成音，瀏覽器不會去抓 audio/，Console 不會有一堆 404。
 const AUDIO_EXT = "wav";
+// 各音檔實測長度（秒，ffprobe 量出來的）。改音檔後重跑 tools/measure_audio.py 更新。
+const AUDIO_DUR = {
+  N01:8.53, N02:3.77, N03:1.88, N04:2.08, N05:5.34, N06:5.32, N07:2.57, N08:3.14, N09:5.2, N10:2.38, N11:4.45, N12:4.05,
+  N13:3.15, N14:1.4, N15:1.61, N16:2.03, N17:3.4, N18:2.21, N19:1.72, N20:5.22, N21:1.31, N22:0.44,
+  V01:0.71, V02:1.02, V03:2.09, V04:2.26, V05:4.71, V06:0.83, V07:0.3, V08:1.33, V09:0.57, V10:1.34, V11:0.68, V12:1.11,
+  V13:1.7, V14:0.49, V15:3.73, V16:1.62, V17:2.45, V18:1.41, V19:0.84, V20:1.82, V21:2.36, V22:2.03, V23:0.47, V24:0.64,
+  V25:1.14, V26:1.78, V27:2.15, V28:1.42
+};
+// 音訊對齊：講話期間後面的台詞一律等它講完（寧可等待，不相衝）。
+// gap = 兩句之間至少留幾秒；allowOverlap = 允許疊在這句上（預設 false）。
+const ALIGN = { gap: 0.12 };
 const AUDIO_FILES = "N01 N02 N03 N04 N05 N06 N07 N08 N09 N10 N11 N12 N13 N14 N15 N16 N17 N18 N19 N20 N21 N22 " +
-  "V01 V02 V03 V04 V05 V06 V07 V08 V09 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26";
+  "V01 V02 V03 V04 V05 V06 V07 V08 V09 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28";
 AUDIO_FILES.trim().split(/\s+/).filter(Boolean).forEach(id=>{ if(AUDIO[id]) AUDIO[id].src = "audio/"+id+"."+AUDIO_EXT; });
 
 /* ───────────────────────── 3. 時間軸（唯一節奏來源） ─────────────────────────
@@ -173,13 +186,14 @@ AUDIO_FILES.trim().split(/\s+/).filter(Boolean).forEach(id=>{ if(AUDIO[id]) AUDI
 const TIMELINE = [
   /* ═══ 幕 1　疼愛（0:00–0:23）═══ */
   {t:"0:00", type:"action", who:"cindy", vis:true, x:250, y:690, pose:"sleep", loop:"snore"},
-  {t:"0:00", type:"action", who:"broom", vis:true, attach:"cindy", anchor:"handR"},
+  {t:"0:00", type:"action", who:"broom", vis:true, x:300, y:700, rot:82},   // 橫躺在地上，灰姑娘趴在上面
+  {t:"0:07.6", type:"action", who:"broom", attach:"cindy", anchor:"handR", rot:0, mv:0.2},   // 驚醒後抓起來
   {t:"0:00", type:"sfx",   id:"S01"},
   {t:"0:00", type:"narr",  id:"N01"},
   {t:"0:07", type:"action", who:["dad","sis1","sis2"], vis:true, x:-160, y:690, pose:"stand", loop:"walk", loopDur:1.0},
-  {t:"0:07", type:"action", who:"dad",  x:520, mv:1.0},
-  {t:"0:07", type:"action", who:"sis1", x:680, mv:1.0},
-  {t:"0:07", type:"action", who:"sis2", x:830, mv:1.0},
+  {t:"0:07", type:"action", who:"dad",  x:470, mv:1.0},
+  {t:"0:07", type:"action", who:"sis1", x:690, mv:1.0},
+  {t:"0:07", type:"action", who:"sis2", x:910, mv:1.0},
   {t:"0:07", type:"voice", id:"V01"},
   {t:"0:07.6", type:"action", who:"dad", pose:"shades", loop:"bob"},
   {t:"0:07.6", type:"action", who:"cindy", pose:"startled"},
@@ -188,21 +202,17 @@ const TIMELINE = [
   {t:"0:09", type:"action", who:"dad",  pose:"photo", loop:"bob"},
   {t:"0:09", type:"action", who:"sis1", pose:"photo1", loop:"bob"},
   {t:"0:09", type:"action", who:"sis2", pose:"photo2", loop:"bob"},
-  {t:"0:09", type:"camera", cx:660, cy:470, zoom:1.5, mv:0.6},
-  {t:"0:11.6", type:"camera", cx:800, cy:450, zoom:1, mv:0.6},
   {t:"0:12", type:"voice", id:"V02"},
   {t:"0:12", type:"action", who:"sis1", pose:"demand", loop:"bob"},
   {t:"0:14", type:"voice", id:"V03"},
   {t:"0:14", type:"action", who:"sis2", pose:"demand", loop:"bob"},
   {t:"0:16", type:"narr",  id:"N03"},
-  {t:"0:18", type:"action", who:"cindy", pose:"deadpan", front:true, loop:null},   // 面無表情看觀眾，停 2 秒
+  {t:"0:18", type:"action", who:"cindy", pose:"deadpan", front:true, loop:"blink"},   // 面無表情看觀眾，停 2 秒
   {t:"0:18", type:"action", who:"broom", dx:44, dy:-30},                          // 掃把移開，不要擋住臉
-  {t:"0:18", type:"camera", cx:365, cy:480, zoom:2.2, mv:0.25},
   {t:"0:18", type:"action", who:["dad","sis1","sis2"], loop:null},
-  {t:"0:20", type:"camera", cx:800, cy:450, zoom:1, mv:0.3},
-  {t:"0:20", type:"action", who:"dad",  pose:"grab", x:470, mv:0.3, loop:null},
-  {t:"0:20", type:"action", who:"sis1", pose:"grab", x:560, mv:0.3, loop:null},
-  {t:"0:20", type:"action", who:"sis2", pose:"grab", x:400, mv:0.3, loop:null},
+  {t:"0:20", type:"action", who:"dad",  pose:"grab", x:400, mv:0.3, loop:null},
+  {t:"0:20", type:"action", who:"sis1", pose:"grab", x:540, mv:0.3, loop:null},
+  {t:"0:20", type:"action", who:"sis2", pose:"grab", x:690, mv:0.3, loop:null},
   {t:"0:20.5", type:"action", who:["dad","sis1","sis2"], pose:"throw"},
   {t:"0:20.5", type:"action", who:["p1","p2","p3","p4","p5","p6"], vis:true, x:330, y:690, mv:0.5, arc:140}, // 垃圾丟向灰姑娘
   {t:"0:20.9", type:"action", who:"p1", x:150, y:690}, {t:"0:20.9", type:"action", who:"p2", x:320, y:690},
@@ -216,7 +226,7 @@ const TIMELINE = [
   {t:"0:23", type:"action", who:"red", vis:true, x:1660, y:560, pose:"walk", loop:"walk"},
   {t:"0:23", type:"action", who:"red", x:1050, y:610, mv:2.4, loop:"walk", loopDur:2.4},
   {t:"0:23", type:"action", who:"cindy", pose:"sweep", loop:"sweep", front:false},
-  {t:"0:23", type:"action", who:"broom", dx:0, dy:0},
+  {t:"0:23", type:"action", who:"broom", dx:0, dy:0, rot:0},
   {t:"0:23", type:"voice", id:"V04"},
   {t:"0:25.2", type:"action", who:"red", x:560, y:660, mv:0.9, loop:"walk", loopDur:0.9},
   {t:"0:26", type:"action", who:"red", pose:"pick", loop:null},
@@ -239,7 +249,7 @@ const TIMELINE = [
   {t:"0:32.8", type:"action", who:"wolf", pose:"run", x:-260, y:610, mv:1.2, loop:"run"},
   {t:"0:33", type:"narr",  id:"N04"},
   {t:"0:33", type:"action", who:"cindy", pose:"lookDown", front:false, loop:null},
-  {t:"0:34.3", type:"action", who:"cindy", pose:"deadpan", front:true},
+  {t:"0:34.3", type:"action", who:"cindy", pose:"deadpan", front:true, loop:"blink"},
   {t:"0:35", type:"action", who:"cindy", pose:"cry", loop:"cry"},
 
   /* ═══ 幕 3　魔法失敗（0:36–1:04）═══ */
@@ -269,8 +279,6 @@ const TIMELINE = [
   {t:"0:49", type:"sfx",   id:"S09"},
   {t:"0:49", type:"action", who:"bagdress", vis:false},
   {t:"0:49", type:"action", who:"cindy", costume:"bag", pose:"twirl", loop:"twirl", x:640, mv:0.6},
-  {t:"0:49", type:"camera", cx:640, cy:500, zoom:1.5, mv:0.4},
-  {t:"0:51", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
   {t:"0:51", type:"narr",  id:"N07"},
   {t:"0:51", type:"action", who:"cindy", pose:"stand", loop:"bob", x:520, mv:0.6},
   {t:"0:51", type:"action", who:"frame", vis:false},
@@ -282,15 +290,21 @@ const TIMELINE = [
   {t:"0:56.5", type:"action", who:"cindy", x:820, mv:0.5, pose:"walk", loop:"walk", loopDur:0.5},
   {t:"0:57", type:"action", who:"slip", vis:false},
   {t:"0:57", type:"action", who:"cindy", footL:"slip", pose:"showFoot", loop:"bob"},
-  {t:"0:57", type:"camera", cx:820, cy:600, zoom:1.9, mv:0.4},
-  {t:"0:59", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
-  {t:"0:59", type:"voice", id:"V08"},
-  {t:"0:59", type:"action", who:"fairy", pose:"shrug", loop:"bob"},
-  {t:"1:00", type:"narr",  id:"N09"},
-  {t:"1:00", type:"action", who:"fairy", pose:"twelve"},
-  {t:"1:02", type:"action", who:"fairy", x:1720, mv:0.9, pose:"elegant", loop:"walk", loopDur:0.9},
-  {t:"1:03", type:"action", who:"box", vis:false},
-  {t:"1:03", type:"action", who:"cindy", pose:"stand", loop:null},
+  {t:"0:57.5", type:"action", who:"sidekick", vis:true, x:1700, y:670, pose:"walk", loop:"walk", loopDur:1.2},
+  {t:"0:57.5", type:"action", who:"sidekick", x:1330, mv:1.2},
+  {t:"0:59", type:"voice", id:"V27"},                              // 仙女：「我接下來講解時一定要聽」
+  {t:"0:59", type:"action", who:"fairy", pose:"lecture", loop:"bob"},
+  {t:"1:00", type:"voice", id:"V28"},                              // 跟班：「啊？蔣介？」
+  {t:"1:00", type:"action", who:"sidekick", pose:"huh", loop:null},
+  {t:"1:00", type:"action", who:"fairy", pose:"facepalm", loop:null},
+  {t:"1:02", type:"narr",  id:"N09"},
+  {t:"1:02", type:"action", who:"fairy", pose:"twelve"},
+  {t:"1:04", type:"action", who:"fairy", x:1720, mv:0.9, pose:"elegant", loop:"walk", loopDur:0.9},
+  {t:"1:05.2", type:"action", who:"fairy", vis:false},   // 退場完成，不要讓翅膀露在舞會畫面
+  {t:"1:04", type:"action", who:"sidekick", x:-200, mv:1.0, pose:"walk", loop:"walk", loopDur:1.0},
+  {t:"1:05", type:"action", who:"sidekick", vis:false},
+  {t:"1:05", type:"action", who:"box", vis:false},
+  {t:"1:05", type:"action", who:"cindy", pose:"stand", loop:null},
 
   /* ═══ 幕 4　舞會（1:04–1:41）═══ */
   {t:"1:04", type:"sfx",   id:"S10"},
@@ -303,12 +317,9 @@ const TIMELINE = [
   {t:"1:04", type:"action", who:"guardB", x:1290, mv:0.8},
   {t:"1:04", type:"action", who:"cindy", x:560, mv:2.6, pose:"walk", loop:"limp", loopDur:2.6}, // 啪咚、啪咚
   {t:"1:04.8", type:"action", who:"prince", pose:"flourish", loop:"bob"},
-  {t:"1:04.8", type:"camera", cx:600, cy:650, zoom:2.0, mv:0.4},
-  {t:"1:07.4", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
   {t:"1:08", type:"sfx",   id:"S11"},
   {t:"1:08", type:"action", who:"prince", pose:"slowmo", loop:"sway", face:-1},
   {t:"1:08", type:"action", who:"cindy", pose:"slowmo", loop:"sway"},
-  {t:"1:08", type:"camera", cx:710, cy:500, zoom:1.5, mv:0.6},
   {t:"1:10", type:"sfx",   id:"S04"},
   {t:"1:10", type:"sfx",   id:"S05"},
   {t:"1:10", type:"action", who:"wolf", vis:true, x:-300, y:545, pose:"run", loop:"run"},
@@ -320,12 +331,13 @@ const TIMELINE = [
   {t:"1:13", type:"narr",  id:"N10"},
   {t:"1:13", type:"action", who:["prince","cindy","guardA","guardB"], pose:"turnLook", loop:null, front:true},
   {t:"1:13", type:"action", who:["wolf","red"], vis:false},
-  {t:"1:13", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
   {t:"1:14.6", type:"action", who:["prince","cindy","guardA","guardB"], front:false, pose:"stand", loop:"bob"},
   {t:"1:16", type:"voice", id:"V12"},
   {t:"1:16", type:"action", who:["prince","cindy"], pose:"cheer"},
   {t:"1:16", type:"action", who:["d1","d2","d3"], vis:true, form:"ball", mv:0.9, pose:"run", loop:"run", loopDur:0.9},
-  {t:"1:16", type:"action", who:["guardA","guardB"], pose:"stand", loop:"bob"},
+  {t:"1:16", type:"action", who:["cindy","prince"], form:"ball", mv:0.9, loop:"bob"},   // 兩人也站進舞蹈隊形
+  {t:"1:16", type:"action", who:"guardA", pose:"stand", loop:"bob", x:1330, mv:0.6},
+  {t:"1:16", type:"action", who:"guardB", pose:"stand", loop:"bob", x:1540, mv:0.6},
   {t:"1:16", type:"dance", id:"D1", music:"S12"},          // 劇本時間在此暫停，舞完接著演
   /* ── 跳舞 1 結束，劇本時間繼續 ── */
   {t:"1:18", type:"narr",  id:"N11"},
@@ -359,16 +371,13 @@ const TIMELINE = [
   {t:"1:37", type:"action", who:"prince", pose:"pickup", loop:null},
   {t:"1:37.6", type:"action", who:"spare", attach:"prince", anchor:"handR", dx:0, dy:-6, rot:0, mv:0.2},
   {t:"1:37.6", type:"action", who:"prince", pose:"sniff", loop:"bob"},
-  {t:"1:37.8", type:"camera", cx:760, cy:500, zoom:2.0, mv:0.4},
   {t:"1:39.2", type:"action", who:"prince", pose:"collapse", loop:"tremble"},
-  {t:"1:39.8", type:"action", who:"prince", pose:"bendback", loop:"tremble", blend:0.25},
-  {t:"1:39.8", type:"camera", cx:800, cy:450, zoom:1.15, mv:0.4},
+  {t:"1:39.8", type:"action", who:"prince", pose:"bendback", loop:"tremble", blend:0.3},
   {t:"1:37", type:"action", who:"guardA", x:1150, mv:0.5, loop:"run", loopDur:0.5},
   {t:"1:37", type:"action", who:"guardB", x:1290, mv:0.5, loop:"run", loopDur:0.5},
 
   /* ═══ 幕 5　試鞋（1:41–2:12）═══ */
   {t:"1:41", type:"narr",  id:"N13"},
-  {t:"1:41", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
   {t:"1:42", type:"voice", id:"V18"},
   {t:"1:42", type:"action", who:"prince", pose:"fist", loop:null, blend:1.0},  // 慢慢直起腰
   {t:"1:42", type:"action", who:"guardA", x:700, y:660, mv:0.6, pose:"present", loop:null, face:1},
@@ -386,11 +395,9 @@ const TIMELINE = [
   {t:"1:44", type:"action", who:"dad", x:210, mv:0.8},
   {t:"1:44.6", type:"action", who:"sis1", pose:"tryShoe", loop:null},
   {t:"1:44.8", type:"action", who:"spare", attach:"sis1", anchor:"footL", dx:-34, dy:10, rot:0, mv:0.3},
-  {t:"1:44.8", type:"camera", cx:520, cy:640, zoom:1.9, mv:0.4},
   {t:"1:46", type:"voice", id:"V19"},
   {t:"1:46", type:"action", who:"sis1", pose:"proud", loop:"bob"},
   {t:"1:47", type:"action", who:"prince", pose:"shakeHead", loop:"shakeHead", face:-1},
-  {t:"1:47", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
   {t:"1:47.3", type:"action", who:"guardA", x:640, mv:0.4, pose:"lift", loop:null},
   {t:"1:47.3", type:"action", who:"guardB", x:420, mv:0.5, pose:"lift", loop:null},
   {t:"1:48.2", type:"action", who:["guardA","guardB"], loop:"shakeHead"},
@@ -408,11 +415,10 @@ const TIMELINE = [
   {t:"1:53.5", type:"sfx",   id:"S16"},
   {t:"1:53.5", type:"action", who:"spare", attach:null, x:700, y:500, mv:0.35, arc:60, rot:-500},  // 彈飛正中王子的臉
   {t:"1:53.9", type:"action", who:"prince", pose:"hit", loop:"tremble", face:-1},
-  {t:"1:53.7", type:"camera", cx:760, cy:500, zoom:2.0, mv:0.25},
+  {t:"1:54.3", type:"action", who:"prince", pose:"hit", loop:"dizzy", face:-1},
   {t:"1:54.4", type:"action", who:"spare", x:800, y:690, mv:0.3, rot:-720, arc:0},
   {t:"1:54.6", type:"action", who:"sis2", pose:"shock", loop:null},
   {t:"1:55", type:"narr",  id:"N16"},
-  {t:"1:55", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
   {t:"1:55", type:"action", who:"prince", pose:"stand", loop:null, face:-1},
   {t:"1:55", type:"action", who:"dad", x:470, mv:0.5, pose:"push", loop:"walk", loopDur:0.5},
   {t:"1:55.3", type:"action", who:"sis1", x:130, mv:0.4, pose:"shock"},
@@ -420,7 +426,6 @@ const TIMELINE = [
   {t:"1:55.6", type:"action", who:"dad", x:690, mv:0.5, pose:"walk", face:-1, loop:"walk", loopDur:0.5},
   {t:"1:55.9", type:"action", who:"dad", pose:"innocent", loop:null, face:-1},
   {t:"1:55.9", type:"action", who:"pink", vis:true, attach:"dad", anchor:"handR", dx:0, dy:-4, mv:0.01},  // 從西裝內袋掏出螢光粉夾腳拖
-  {t:"1:56", type:"camera", cx:740, cy:610, zoom:2.1, mv:0.3},
   {t:"1:56.3", type:"action", who:"dad", pose:"swap", loop:null},
   {t:"1:56.6", type:"action", who:"spare", attach:"dad", anchor:"handL", dx:0, dy:0, mv:0.2},
   {t:"1:56.6", type:"action", who:"pink", attach:null, x:800, y:690, mv:0.25, rot:0},
@@ -428,7 +433,6 @@ const TIMELINE = [
   {t:"1:57.6", type:"action", who:"spare", vis:false},   // 真鞋被收進西裝
   {t:"1:57.6", type:"action", who:"pink", attach:"prince", anchor:"handR", dx:0, dy:-10, mv:0.3},
   {t:"1:57.6", type:"action", who:"prince", pose:"inspect", loop:null},
-  {t:"1:58", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
   {t:"1:58", type:"voice", id:"V21"},
   {t:"2:00", type:"voice", id:"V22"},
   {t:"2:00", type:"action", who:"dad", pose:"shrug", loop:"tremble"},
@@ -453,12 +457,9 @@ const TIMELINE = [
   {t:"2:06", type:"sfx",   id:"S17"},
   {t:"2:06", type:"action", who:"cindy", footL:"slip", pose:"happy", loop:"bob"},
   {t:"2:06", type:"action", who:"spare", vis:false},
-  {t:"2:06", type:"camera", cx:500, cy:610, zoom:1.9, mv:0.4},
   {t:"2:08", type:"narr",  id:"N19"},
   {t:"2:08", type:"action", who:"cindy", pose:"showBoot", loop:null},
   {t:"2:08", type:"action", who:"prince", pose:"avert", loop:null, face:1},
-  {t:"2:08", type:"camera", cx:620, cy:560, zoom:1.6, mv:0.4},
-  {t:"2:12", type:"camera", cx:800, cy:450, zoom:1, mv:0.5},
 
   /* ═══ 幕 6　回馬槍加接舞（2:12–2:34）═══ */
   {t:"2:12", type:"narr",  id:"N20"},
@@ -474,10 +475,8 @@ const TIMELINE = [
   {t:"2:18.2", type:"sfx",   id:"S19", p:4},
   {t:"2:18.6", type:"action", who:"bucketB", vis:true, attach:"prince", anchor:"head", dx:0, dy:-78, mv:0.3, drop:340},
   {t:"2:18.9", type:"sfx",   id:"S19", p:7},
-  {t:"2:18.9", type:"action", who:"prince", pose:"deadpan", front:true, loop:null},  // 呼應幕 1
-  {t:"2:18.9", type:"camera", cx:960, cy:450, zoom:1.9, mv:0.3},
+  {t:"2:18.9", type:"action", who:"prince", pose:"deadpan", front:true, loop:"blink"},  // 呼應幕 1
   {t:"2:20", type:"narr",  id:"N21"},
-  {t:"2:22", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
   {t:"2:22", type:"action", who:"prince", pose:"crushed", loop:"tremble", front:false},
   {t:"2:22", type:"action", who:"guardA", x:820, mv:0.5, pose:"run", loop:"run", loopDur:0.5},
   {t:"2:22", type:"action", who:"guardB", x:1010, mv:0.42, pose:"run", loop:"run", loopDur:0.42},
@@ -488,9 +487,7 @@ const TIMELINE = [
   {t:"2:23.4", type:"action", who:"guardB", pose:"smug", loop:"bob"},
   {t:"2:24", type:"voice", id:"V23"},
   {t:"2:25", type:"action", who:"cindy", pose:"evil", front:true, loop:null, x:700, mv:0.3},
-  {t:"2:25", type:"camera", cx:700, cy:470, zoom:2.2, mv:0.25},
   {t:"2:25.5", type:"action", who:"cindy", pose:"snap", loop:null},
-  {t:"2:25.8", type:"camera", cx:800, cy:450, zoom:1, mv:0.4},
   {t:"2:25.8", type:"action", who:"all", form:"finale", mv:1.0, pose:"run", loop:"run", loopDur:1.0, vis:true, front:true}, // 全班 30 人衝上台
   {t:"2:26.8", type:"action", who:"all", pose:"stand", loop:"bob", front:true},
   {t:"2:26", type:"voice", id:"V24"},
@@ -502,7 +499,6 @@ const TIMELINE = [
   {t:"2:30", type:"action", who:"cindy", pose:"command", loop:null},
   {t:"2:30", type:"action", who:"all", pose:"freeze", loop:null},            // 全場定格
   {t:"2:30", type:"sfx",   id:"S20"},
-  {t:"2:30", type:"camera", cx:800, cy:450, zoom:1.12, mv:0.2},
   {t:"2:32", type:"sfx",   id:"S21"},
   {t:"2:32", type:"dance", id:"D2", music:"S22"}                            // 劇本時間在此暫停
 ];
@@ -511,7 +507,7 @@ const TIMELINE = [
 const CAST = {
   cindy:   {label:"灰姑娘",   color:"#8fd3ff", scale:1.0,  skin:"#f8d6bb", hair:"#4a3327"},
   dad:     {label:"繼爸",     color:"#ffd166", scale:1.12, skin:"#e2b48c", hair:"#222"},
-  sis1:    {label:"大姊",     color:"#ff9f43", scale:1.1,  skin:"#f0c8a0", hair:"#c0512b", footScale:1.9},
+  sis1:    {label:"大姊",     color:"#ff9f43", scale:1.1,  skin:"#f0c8a0", hair:"#c0512b", footScale:1.75},
   sis2:    {label:"二姊",     color:"#ff9ed2", scale:1.02, skin:"#f7d6c0", hair:"#f6d76b"},
   fairy:   {label:"仙女教母", color:"#fff3b0", scale:1.08, skin:"#f9dcc8", hair:"#fff6d8"},
   prince:  {label:"王子",     color:"#c3b1ff", scale:1.08, skin:"#f2cfae", hair:"#2b2233"},
@@ -519,6 +515,7 @@ const CAST = {
   guardB:  {label:"侍衛乙",   color:"#9be7c4", scale:1.05, skin:"#e9c9a8", hair:"#777"},
   red:     {label:"小紅帽",   color:"#ff6b6b", scale:0.95, skin:"#f8d6bb", hair:"#5a3b28"},
   wolf:    {label:"大野狼",   color:"#b0bec5", scale:1.12, skin:"#8e99a6", hair:"#5d6672"},
+  sidekick:{label:"跟班",     color:"#f2c94c", scale:0.86, skin:"#f0c8a0", hair:"#3b2f2f"},
   teller:  {label:"說書人",   color:"#d9c7a8", scale:0.92, skin:"#eccdb0", hair:"#dddddd"}
 };
 // 3 位舞者 + 17 位同學（結尾全班共 30 人）
@@ -546,7 +543,7 @@ const FORMATIONS = {
 const INIT = {};
 ACTORS.forEach(n=>{ INIT[n] = {x:-300,y:690,face:1,vis:false,pose:"stand",loop:null,front:false,
   costume:n==="cindy"?"rags":null, footL:"boot", footR:"boot", scale:CAST[n].scale}; });
-INIT.teller = {x:1500,y:650,face:-1,vis:true,pose:"read",loop:"read",front:false,costume:null,footL:"boot",footR:"boot",scale:CAST.teller.scale};
+INIT.teller = {x:1450,y:660,face:-1,vis:true,pose:"read",loop:"read",front:false,costume:null,footL:"boot",footR:"boot",scale:CAST.teller.scale};
 INIT.guardB.face=-1;
 const PROPS = {
   broom:   {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
@@ -577,7 +574,7 @@ const PROP_NAMES = Object.keys(PROPS);
    armL/armR/legL/legR = 向外抬的角度；lean = 身體傾斜；tilt = 頭；bdy = 身體下沉 */
 const P = (o)=>Object.assign({armL:0,armR:0,legL:0,legR:0,lean:0,tilt:0,bdy:0,sqx:1,sqy:1,eyes:"open",mouth:"smile"},o);
 const POSES = {
-  stand:P({}), sleep:P({lean:52,armL:70,armR:70,tilt:22,bdy:14,eyes:"closed",mouth:"none"}),
+  stand:P({}), sleep:P({lean:88,armL:120,armR:70,tilt:20,bdy:44,eyes:"closed",mouth:"none"}),
   startled:P({armL:150,armR:150,bdy:-16,eyes:"wide",mouth:"open"}),
   sweep:P({lean:14,armL:42,armR:58,mouth:"flat"}), boss:P({lean:-4,eyes:"open",mouth:"frown"}),
   shades:P({armR:152,tilt:6,mouth:"frown"}),
@@ -619,7 +616,9 @@ const POSES = {
   catch:P({armL:90,armR:90,lean:16,eyes:"happy"}), smug:P({armL:36,armR:36,tilt:10,eyes:"happy"}),
   evil:P({armL:30,armR:30,eyes:"evil",mouth:"evil"}), snap:P({armR:162,lean:-6,eyes:"evil",mouth:"evil"}),
   whisper:P({armR:142,tilt:12,mouth:"o"}), command:P({armR:176,lean:-8,eyes:"angry",mouth:"open"}),
-  read:P({armL:60,armR:60,lean:10,eyes:"closed",mouth:"flat"}), hit:P({lean:-22,tilt:-18,eyes:"stun",mouth:"grit"}),
+  lecture:P({armR:112,armL:36,lean:-4,tilt:-6,eyes:"closed",mouth:"open"}),
+  facepalm:P({armR:158,tilt:16,lean:8,bdy:6,eyes:"closed",mouth:"flat"}),
+  read:P({armL:60,armR:60,lean:10,eyes:"closed",mouth:"flat"}), hit:P({lean:-26,tilt:-22,armL:60,armR:60,bdy:-10,eyes:"stun",mouth:"grit"}),
   run:P({lean:12,eyes:"wide",mouth:"open"})
 };
 
@@ -645,7 +644,9 @@ const LOOPS = {
   drive:    (s,l)=>{ s.armL += Math.sin(l*8)*10; s.armR += Math.cos(l*8)*10; s.tilt += Math.sin(l*8)*4; },
   shakeHead:(s,l)=>{ s.tilt += Math.sin(l*10)*14; },
   spin:     (s,l)=>{ s.rot = l*720; },
+  dizzy:    (s,l)=>{ const k=Math.sin(l*9); s.tilt += k*9; s.lean += Math.cos(l*9)*5; s.armL += 30+k*20; s.armR += 30-k*20; s.x += Math.sin(l*9)*6; },
   read:     (s,l)=>{ s.tilt += Math.sin(l*1.3)*3; },
+  blink:    (s,l)=>{ const ph=(l%3.2)/3.2; if(ph>0.93) s.eyes="closed"; },
   dance:    (s,l)=>{ const k=Math.sin(l*6.5+s.seed), k2=Math.cos(l*6.5+s.seed);
                      s.armL = 96+k*46; s.armR = 96+k2*46; s.legL = k*16; s.legR = -k*16;
                      s.dy -= Math.abs(Math.sin(l*3.25+s.seed))*12; s.lean += k*5; s.tilt += k2*5; }
@@ -665,54 +666,104 @@ function rnd(seed){ let x=Math.sin(seed*127.1+311.7)*43758.5453; return x-Math.f
 
 /* ───────────────────────── 10. 建立舞台 ───────────────────────── */
 const L = {};   // 圖層
-["bg","backProps","actors","frontProps","fx","lights"].forEach(n=>L[n]=el("g",{id:"L_"+n},svg));
+["bg","shadows","backProps","actors","frontProps","fx","lights"].forEach(n=>L[n]=el("g",{id:"L_"+n},svg));
 L.bg.innerHTML = `
   <defs>
-    <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2140"/><stop offset="1" stop-color="#4a3566"/></linearGradient>
-    <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a3c"/><stop offset="1" stop-color="#5e3a26"/></linearGradient>
-    <radialGradient id="gSpot" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171126"/><stop offset="1" stop-color="#3a2a55"/></linearGradient>
+    <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4c30"/><stop offset=".55" stop-color="#96603c"/><stop offset="1" stop-color="#4e2f1d"/></linearGradient>
+    <linearGradient id="gCurtain" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a121c"/><stop offset=".35" stop-color="#8a2333"/><stop offset=".5" stop-color="#5c1622"/><stop offset=".8" stop-color="#9a2b3d"/><stop offset="1" stop-color="#3d0f18"/></linearGradient>
+    <linearGradient id="gValance" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c1622"/><stop offset="1" stop-color="#2e0a12"/></linearGradient>
+    <radialGradient id="gSpot" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff8dc" stop-opacity=".5"/><stop offset=".6" stop-color="#fff8dc" stop-opacity=".14"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/></radialGradient>
     <radialGradient id="gHoly" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fffbe0" stop-opacity=".95"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gShadow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".7" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d0" stop-opacity=".34"/><stop offset="1" stop-color="#fff6d0" stop-opacity="0"/></linearGradient>
+    <linearGradient id="gVignette" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".22" stop-color="#000" stop-opacity="0"/><stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
+    <pattern id="pPlank" width="160" height="46" patternUnits="userSpaceOnUse">
+      <rect width="160" height="46" fill="none"/><path d="M0 45.5 H160" stroke="#2a170d" stroke-opacity=".38" stroke-width="1.6"/>
+      <path d="M78 0 V46" stroke="#2a170d" stroke-opacity=".22" stroke-width="1.4"/>
+      <path d="M0 22 H160" stroke="#fff" stroke-opacity=".03" stroke-width="9"/>
+    </pattern>
   </defs>
+  <!-- 背牆 -->
   <rect width="1600" height="900" fill="url(#gWall)"/>
-  <!-- 舞台後方：走錯棚通道 -->
-  <rect x="520" y="150" width="560" height="330" rx="14" fill="#1c1630"/>
-  <rect x="520" y="150" width="560" height="330" rx="14" fill="none" stroke="#6b5a8c" stroke-width="6"/>
-  <path d="M520 150 q140 -70 280 0 q140 -70 280 0" fill="#7a2e3c" stroke="#4a1a24" stroke-width="4"/>
-  <rect x="560" y="240" width="480" height="240" fill="#120e20" opacity=".7"/>
+  <!-- 舞台後方：走錯棚通道（拱門＋布幕） -->
+  <g>
+    <path d="M560 520 V250 q0 -90 240 -90 q240 0 240 90 V520 Z" fill="#0d0917"/>
+    <path d="M560 520 V250 q0 -90 240 -90 q240 0 240 90 V520" fill="none" stroke="#7a6a9c" stroke-width="8"/>
+    <path d="M548 520 V248 q0 -102 252 -102 q252 0 252 102 V520" fill="none" stroke="#3d3158" stroke-width="5"/>
+    <!-- 通道內的遠景：森林剪影（走錯棚的世界） -->
+    <g opacity=".5" fill="#1c2a2e">
+      <path d="M600 520 V420 l40 -60 l40 60 V520 Z"/><path d="M680 520 V400 l52 -80 l52 80 V520 Z"/>
+      <path d="M800 520 V430 l36 -52 l36 52 V520 Z"/><path d="M880 520 V405 l48 -72 l48 72 V520 Z"/>
+    </g>
+    <!-- 通道布幕（半開） -->
+    <path d="M566 260 q40 130 8 260 H560 V250 Z" fill="#6a1f2c" opacity=".92"/>
+    <path d="M1034 260 q-40 130 -8 260 H1040 V250 Z" fill="#6a1f2c" opacity=".92"/>
+  </g>
   <!-- 地板 -->
   <path d="M0 520 L1600 520 L1600 900 L0 900 Z" fill="url(#gFloor)"/>
-  <path d="M0 520 L1600 520" stroke="#3b2416" stroke-width="6"/>
-  <g stroke="#000" stroke-opacity=".12" stroke-width="3">
-    <path d="M0 600 H1600 M0 690 H1600 M0 790 H1600"/><path d="M200 520 L80 900 M520 520 L460 900 M800 520 L800 900 M1080 520 L1140 900 M1400 520 L1520 900"/>
-  </g>
-  <!-- 舞台左：灰姑娘的家（牆面與窗） -->
+  <path d="M0 520 L1600 520 L1600 900 L0 900 Z" fill="url(#pPlank)"/>
+  <path d="M0 520 L1600 520" stroke="#2a170d" stroke-width="7"/>
+  <path d="M0 527 L1600 527" stroke="#fff" stroke-opacity=".08" stroke-width="3"/>
+  <!-- 舞台左：灰姑娘的家（牆面、窗、門） -->
   <g>
-    <rect x="40" y="200" width="330" height="300" rx="10" fill="#5b4a6e" stroke="#2f2540" stroke-width="5"/>
-    <rect x="90" y="250" width="130" height="130" rx="8" fill="#9fd8ff" stroke="#2f2540" stroke-width="6"/>
-    <path d="M155 250 V380 M90 315 H220" stroke="#2f2540" stroke-width="5"/>
-    <rect x="270" y="300" width="70" height="120" rx="6" fill="#7a5a3c" stroke="#2f2540" stroke-width="5"/>
-    <circle cx="320" cy="362" r="6" fill="#ffd166"/>
-    <path d="M40 500 h330" stroke="#2f2540" stroke-width="6"/>
+    <rect x="34" y="176" width="352" height="330" rx="8" fill="#5b4a6e" stroke="#221a30" stroke-width="6"/>
+    <path d="M34 176 H386 V210 H34 Z" fill="#3d3158"/>
+    <!-- 窗 -->
+    <rect x="86" y="238" width="138" height="138" rx="6" fill="#a9dcff" stroke="#221a30" stroke-width="7"/>
+    <path d="M155 238 V376 M86 307 H224" stroke="#221a30" stroke-width="6"/>
+    <path d="M90 242 l40 0 l-40 60 z" fill="#fff" opacity=".35"/>
+    <!-- 門 -->
+    <rect x="270" y="286" width="84" height="220" rx="5" fill="#7a5232" stroke="#221a30" stroke-width="6"/>
+    <rect x="282" y="300" width="60" height="86" fill="#8f6440"/><rect x="282" y="400" width="60" height="92" fill="#8f6440"/>
+    <circle cx="340" cy="400" r="7" fill="#ffd166" stroke="#221a30" stroke-width="2"/>
+    <path d="M34 506 h352" stroke="#221a30" stroke-width="7"/>
+    <!-- 牆上掛畫 -->
+    <rect x="86" y="400" width="66" height="52" rx="4" fill="#d9c7a8" stroke="#221a30" stroke-width="5"/>
+    <path d="M98 438 l14 -18 l12 12 l10 -14 l12 20 z" fill="#8a5a3c"/>
   </g>
-  <!-- 舞台右：說書人位置（書架） -->
+  <!-- 舞台右：書架（說書人位置） -->
   <g>
-    <rect x="1250" y="230" width="300" height="270" rx="10" fill="#5b4a6e" stroke="#2f2540" stroke-width="5"/>
-    <g fill="#c9a227"><rect x="1275" y="255" width="250" height="10"/><rect x="1275" y="335" width="250" height="10"/><rect x="1275" y="415" width="250" height="10"/></g>
-    <g fill="#b5533c"><rect x="1290" y="275" width="18" height="60"/><rect x="1330" y="285" width="14" height="50"/></g>
-    <g fill="#3c7a8c"><rect x="1370" y="270" width="20" height="65"/><rect x="1420" y="280" width="16" height="55"/></g>
-    <g fill="#7a9a4a"><rect x="1300" y="355" width="22" height="60"/><rect x="1390" y="350" width="18" height="65"/></g>
-    <g fill="#8c5aa8"><rect x="1450" y="360" width="20" height="55"/><rect x="1350" y="430" width="24" height="60"/></g>
+    <rect x="1236" y="206" width="322" height="300" rx="8" fill="#5b4a6e" stroke="#221a30" stroke-width="6"/>
+    <path d="M1236 206 H1558 V240 H1236 Z" fill="#3d3158"/>
+    <g fill="#c9a227"><rect x="1260" y="270" width="274" height="11"/><rect x="1260" y="356" width="274" height="11"/><rect x="1260" y="442" width="274" height="11"/></g>
+    <g fill="#b5533c"><rect x="1272" y="286" width="20" height="70"/><rect x="1318" y="296" width="15" height="60"/><rect x="1470" y="290" width="22" height="66"/></g>
+    <g fill="#3c7a8c"><rect x="1358" y="282" width="22" height="74"/><rect x="1410" y="294" width="17" height="62"/></g>
+    <g fill="#7a9a4a"><rect x="1284" y="372" width="24" height="70"/><rect x="1392" y="366" width="20" height="76"/><rect x="1490" y="378" width="18" height="64"/></g>
+    <g fill="#8c5aa8"><rect x="1450" y="376" width="22" height="66"/><rect x="1338" y="458" width="26" height="48"/></g>
+    <g fill="#c9a227"><rect x="1392" y="460" width="18" height="46"/><rect x="1478" y="456" width="24" height="50"/></g>
   </g>
-  <!-- 側幕布 -->
-  <path d="M0 0 H150 Q120 450 160 900 H0 Z" fill="#6a1f2c"/><path d="M1600 0 H1450 Q1480 450 1440 900 H1600 Z" fill="#6a1f2c"/>
-  <path d="M0 0 H1600 V70 Q800 130 0 70 Z" fill="#7a2533"/>`;
+  <!-- 舞台燈光：兩道頂光 + 中央主光（打在地上） -->
+  <g style="mix-blend-mode:screen">
+    <ellipse cx="420" cy="690" rx="330" ry="120" fill="url(#gSpot)"/>
+    <ellipse cx="800" cy="700" rx="380" ry="130" fill="url(#gSpot)"/>
+    <ellipse cx="1180" cy="690" rx="330" ry="120" fill="url(#gSpot)"/>
+    <path d="M360 70 L240 690 L600 690 L470 70 Z" fill="url(#gBeam)" opacity=".5"/>
+    <path d="M730 70 L580 720 L1020 720 L870 70 Z" fill="url(#gBeam)" opacity=".6"/>
+    <path d="M1130 70 L1000 690 L1360 690 L1240 70 Z" fill="url(#gBeam)" opacity=".5"/>
+  </g>
+  <!-- 兩側幕布 -->
+  <g>
+    <path d="M0 0 H120 Q84 450 126 900 H0 Z" fill="url(#gCurtain)"/>
+    <path d="M120 0 Q84 450 126 900" fill="none" stroke="#2e0a12" stroke-width="4"/>
+    <path d="M1600 0 H1500 Q1540 450 1492 900 H1600 Z" fill="url(#gCurtain)"/>
+    <path d="M1500 0 Q1540 450 1492 900" fill="none" stroke="#2e0a12" stroke-width="4"/>
+  </g>
+  <!-- 上方橫幕（帶金邊） -->
+  <path d="M0 0 H1600 V84 Q1480 128 1360 84 Q1240 128 1120 84 Q1000 128 880 84 Q760 128 640 84 Q520 128 400 84 Q280 128 160 84 Q80 108 0 84 Z" fill="url(#gValance)"/>
+  <path d="M0 84 Q80 108 160 84 Q280 128 400 84 Q520 128 640 84 Q760 128 880 84 Q1000 128 1120 84 Q1240 128 1360 84 Q1480 128 1600 84" fill="none" stroke="#e0b84c" stroke-width="5"/>
+  <!-- 台口前緣（舞台邊框） -->
+  <path d="M0 872 H1600 V900 H0 Z" fill="#2a170d"/>
+  <path d="M0 872 H1600" stroke="#c9a227" stroke-width="4" opacity=".7"/>
+  <!-- 暗角 -->
+  <rect width="1600" height="900" fill="url(#gVignette)" pointer-events="none"/>`;
 
 /* ── 角色繪製 ── */
 const ARM=56, LEG=62, SH={L:[-24,-152],R:[24,-152]}, HIP={L:[-13,-84],R:[13,-84]}, HEADC=[0,-198];
 const drawArm = (sleeve,skin)=>`<path d="M0 0 L0 30" stroke="${sleeve}" stroke-width="15" stroke-linecap="round"/><path d="M0 30 L0 ${ARM}" stroke="${skin}" stroke-width="11" stroke-linecap="round"/><circle cx="0" cy="${ARM}" r="8.5" fill="${skin}"/>`;
 const drawLeg = (c)=>`<path d="M0 0 L0 ${LEG}" stroke="${c.leg||c.skin}" stroke-width="15" stroke-linecap="round"/><g class="foot" transform="translate(0,${LEG})"></g>`;
 const FOOT = {
-  boot:  (c)=>`<path d="M-13 -12 h24 q14 0 14 12 v6 h-38 z" fill="#5b4636"/><path d="M-13 -12 h38" stroke="#3a2c22" stroke-width="3"/>`,
+  boot:  (c)=>`<path d="M-14 -14 h20 q16 2 18 14 q2 6 -4 8 h-34 z" fill="#5b4636" stroke="#2e2219" stroke-width="2.5"/><path d="M-14 -14 h20" stroke="#2e2219" stroke-width="3"/><path d="M-14 -2 h8 v10 h-8z" fill="#2e2219"/><path d="M8 -10 q10 2 12 10" fill="none" stroke="#7a614c" stroke-width="2.5"/>`,
   slip:  (c)=>`<path d="M-15 6 q0 -12 18 -12 q16 0 16 12 z" fill="#bfe9ff" stroke="#5aa9d6" stroke-width="2.5"/><path d="M-4 -5 L8 -22 L18 -5" fill="none" stroke="#5aa9d6" stroke-width="4" stroke-linecap="round"/><circle cx="8" cy="-22" r="3.5" fill="#fff"/>`,
   pink:  (c)=>`<path d="M-15 6 q0 -12 18 -12 q16 0 16 12 z" fill="#ff3df0" stroke="#b3009a" stroke-width="2.5"/><path d="M-4 -5 L8 -22 L18 -5" fill="none" stroke="#b3009a" stroke-width="4" stroke-linecap="round"/>`,
   bare:  (c)=>`<ellipse cx="5" cy="0" rx="15" ry="7" fill="${c.skin}"/>`
@@ -754,47 +805,111 @@ const SKIRT = (fill,extra="")=>`<path d="M-30 -104 L30 -104 L54 -20 q-54 16 -108
 
 // 各角色的造型（back / body / head）
 const STYLE = {
+  // 灰姑娘：舊衣補丁裙＋圍裙；變身後是黑色垃圾袋星空禮服
   cindy:(c,s)=>({
     body: s.costume==="bag"
-      ? TORSO("#16161c")+SKIRT("#16161c",`<path d="M-30 -104 L30 -104" stroke="#3a3a48" stroke-width="5"/><g fill="#fff">${[[-20,-70],[8,-52],[26,-84],[-34,-40],[18,-28],[-8,-34],[36,-44]].map(p=>`<path d="M${p[0]} ${p[1]} l3 7 l7 1 l-5 5 l1 7 l-6 -4 l-6 4 l1 -7 l-5 -5 l7 -1z"/>`).join("")}</g><path d="M-16 -178 q16 14 32 0" fill="none" stroke="#fff" stroke-width="4"/>`)
-      : TORSO("#8a7462")+SKIRT("#8a7462",`<path d="M-22 -92 L22 -92 L30 -30 q-30 10 -60 0 z" fill="#f3ede2"/><path d="M-22 -92 L-14 -176 M22 -92 L14 -176" stroke="#f3ede2" stroke-width="5"/><rect x="-34" y="-64" width="14" height="14" fill="#b5533c"/><rect x="20" y="-46" width="14" height="14" fill="#3c7a8c"/>`),
+      ? TORSO("#14141c")+`<path d="M-32 -104 L32 -104 L76 -22 q-76 22 -152 0 z" fill="#14141c"/><path d="M-32 -104 L32 -104" stroke="#3c3c52" stroke-width="6"/>`+
+        `<g fill="#fff">${[[-24,-78],[10,-58],[30,-88],[-40,-46],[22,-34],[-10,-38],[46,-48],[-58,-30]].map(p=>`<path d="M${p[0]} ${p[1]} l3 8 l8 1 l-6 6 l1 8 l-7 -5 l-7 5 l1 -8 l-6 -6 l8 -1z"/>`).join("")}</g>`+
+        `<path d="M-18 -178 q18 16 36 0" fill="none" stroke="#fff" stroke-width="5"/><path d="M-58 -30 q76 22 116 0" fill="none" stroke="#8fd3ff" stroke-width="3" opacity=".6"/>`
+      : TORSO("#8a7462")+`<path d="M-30 -104 L30 -104 L58 -20 q-58 18 -116 0 z" fill="#8a7462"/>`+
+        `<path d="M-24 -96 L24 -96 L32 -28 q-32 12 -64 0 z" fill="#f3ede2"/>`+
+        `<path d="M-24 -96 L-14 -178 M24 -96 L14 -178" stroke="#f3ede2" stroke-width="6"/>`+
+        `<rect x="-38" y="-70" width="16" height="16" fill="#b5533c"/><rect x="22" y="-50" width="16" height="16" fill="#3c7a8c"/><rect x="-12" y="-40" width="14" height="14" fill="#7a9a4a"/>`,
     head: s.costume==="bag"
-      ? `<circle cx="-14" cy="-34" r="16" fill="${c.hair}"/><circle r="34" fill="${c.skin}"/><path d="M-34 -6 q6 -40 38 -36 q30 2 30 30 q-20 -18 -44 -10 q-16 6 -24 16z" fill="${c.hair}"/><path d="M-8 -36 l6 -14 l6 12 l12 -8 l-4 14" fill="#8fd3ff"/>`
-      : `<circle cx="-14" cy="-34" r="16" fill="${c.hair}"/><circle r="34" fill="${c.skin}"/><path d="M-34 -6 q6 -40 38 -36 q30 2 30 30 q-20 -18 -44 -10 q-16 6 -24 16z" fill="${c.hair}"/>`,
+      ? `<circle cx="-16" cy="-30" r="20" fill="${c.hair}"/><circle r="34" fill="${c.skin}"/><path d="M-34 -6 q6 -40 38 -36 q30 2 30 30 q-20 -18 -44 -10 q-16 6 -24 16z" fill="${c.hair}"/><path d="M-8 -36 l6 -16 l6 14 l14 -10 l-5 16" fill="#8fd3ff"/><circle cx="22" cy="-22" r="5" fill="#fff" opacity=".9"/>`
+      : `<circle cx="-16" cy="-30" r="20" fill="${c.hair}"/><circle r="34" fill="${c.skin}"/><path d="M-34 -6 q6 -40 38 -36 q30 2 30 30 q-20 -18 -44 -10 q-16 6 -24 16z" fill="${c.hair}"/>`,
     arm:"#8a7462"}),
-  dad:()=>({ body: TORSO("#27324a")+`<path d="M-10 -178 L0 -150 L10 -178 Z" fill="#fff"/><path d="M-4 -172 h8 l3 34 l-7 8 l-7 -8z" fill="#b3261e"/><path d="M-28 -150 L-6 -178 M28 -150 L6 -178" stroke="#1a2236" stroke-width="6"/><path d="M-22 -150 q22 26 44 0" fill="none" stroke="#ffd54a" stroke-width="6" stroke-dasharray="5 3"/><circle cx="0" cy="-126" r="7" fill="#ffd54a"/>`,
-    head:`<circle r="34" fill="SKIN"/><path d="M-34 -8 q4 -36 34 -36 q32 0 34 34 q-14 -16 -34 -14 q-22 0 -34 16z" fill="#222"/><g transform="translate(9,-4)"><rect x="-30" y="-9" width="28" height="17" rx="5" fill="#111"/><rect x="2" y="-9" width="28" height="17" rx="5" fill="#111"/><path d="M-2 -3 H2" stroke="#111" stroke-width="4"/><path d="M-24 -4 l8 8 M-12 -4 l8 8 M8 -4 l8 8 M20 -4 l8 8" stroke="#555" stroke-width="2"/></g>`,
+  // 繼爸：寬肩西裝＋墨鏡＋粗金項鍊（剪影是倒三角）
+  dad:()=>({ body: TORSO("#27324a")+`<path d="M-34 -180 L34 -180 L30 -84 L-30 -84 Z" fill="#27324a"/><path d="M-12 -180 L0 -150 L12 -180 Z" fill="#fff"/><path d="M-5 -174 h10 l4 38 l-9 9 l-9 -9z" fill="#b3261e"/>`+
+        `<path d="M-34 -150 L-8 -180 M34 -150 L8 -180" stroke="#161d2e" stroke-width="7"/>`+
+        `<path d="M-26 -150 q26 34 52 0" fill="none" stroke="#ffd54a" stroke-width="8" stroke-dasharray="6 3"/><circle cx="0" cy="-118" r="10" fill="#ffd54a" stroke="#b8860b" stroke-width="2"/>`+
+        `<path d="M-30 -84 h60" stroke="#161d2e" stroke-width="5"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-34 -8 q4 -36 34 -36 q32 0 34 34 q-14 -16 -34 -14 q-22 0 -34 16z" fill="#222"/>`+
+        `<g transform="translate(9,-4)"><rect x="-32" y="-11" width="30" height="20" rx="5" fill="#0a0a0a"/><rect x="2" y="-11" width="30" height="20" rx="5" fill="#0a0a0a"/><path d="M-2 -4 H2" stroke="#0a0a0a" stroke-width="5"/>`+
+        `<path d="M-26 -6 l10 10 M-14 -6 l10 10 M6 -6 l10 10 M18 -6 l10 10" stroke="#6a6a6a" stroke-width="2.5"/></g><path d="M-6 22 q14 8 26 0" fill="none" stroke="#7a3b2e" stroke-width="4" stroke-linecap="round"/>`,
     arm:"#27324a"}),
-  sis1:()=>({ body: TORSO("#f2c14e")+SKIRT("#f2c14e",`<g fill="#5a3418">${[[-22,-84],[-4,-70],[18,-88],[-30,-56],[4,-48],[28,-58],[-12,-30],[14,-26],[36,-34],[-38,-34]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="6" ry="4.5"/>`).join("")}</g><path d="M-30 -104 L30 -104" stroke="#5a3418" stroke-width="6"/>`),
-    head:`<g fill="#c0512b"><circle cx="-30" cy="-18" r="26"/><circle cx="0" cy="-42" r="28"/><circle cx="30" cy="-20" r="26"/><circle cx="-38" cy="8" r="20"/><circle cx="38" cy="8" r="20"/></g><circle r="34" fill="SKIN"/><g fill="#e0683c"><circle cx="-22" cy="-30" r="16"/><circle cx="6" cy="-40" r="18"/><circle cx="26" cy="-24" r="16"/></g><path d="M9 15 q7 5 14 0" fill="none" stroke="#c2185b" stroke-width="5" stroke-linecap="round"/>`,
+  // 大姊：豹紋＋超大蓬假髮＋超級大腳（剪影是頭大腳大）
+  sis1:()=>({ body: TORSO("#f2c14e")+`<path d="M-32 -104 L32 -104 L56 -58 q-56 16 -112 0 z" fill="#f2c14e"/>`+
+        `<g fill="#5a3418">${[[-22,-92],[-2,-80],[22,-94],[-30,-70],[8,-66],[34,-74],[-12,-58],[24,-56],[-40,-58]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="9" ry="6.5"/>`).join("")}</g>`+
+        `<path d="M-32 -104 L32 -104" stroke="#5a3418" stroke-width="7"/><path d="M-18 -178 q18 14 36 0" fill="none" stroke="#c2185b" stroke-width="7"/>`+
+        `<path d="M-56 -58 q56 16 112 0" fill="none" stroke="#5a3418" stroke-width="4"/>`,
+    head:`<g fill="#b8452a"><circle cx="-46" cy="-34" r="26"/><circle cx="-30" cy="-62" r="28"/><circle cx="0" cy="-76" r="30"/><circle cx="30" cy="-62" r="28"/><circle cx="46" cy="-34" r="26"/><circle cx="-52" cy="0" r="22"/><circle cx="52" cy="0" r="22"/></g>`+
+        `<circle r="34" fill="SKIN"/><g fill="#e0683c"><circle cx="-36" cy="-46" r="20"/><circle cx="-12" cy="-64" r="22"/><circle cx="14" cy="-64" r="22"/><circle cx="38" cy="-46" r="20"/></g>`+
+        `<g fill="none" stroke="#8a2f18" stroke-width="3" opacity=".7"><path d="M-40 -50 q10 -14 22 -4 M-8 -70 q12 -12 24 0 M30 -52 q12 -10 20 4"/></g>`+
+        `<path d="M9 15 q8 6 16 0" fill="none" stroke="#c2185b" stroke-width="7" stroke-linecap="round"/><circle cx="26" cy="-8" r="4" fill="#fff"/>`,
     arm:"#f2c14e"}),
-  sis2:()=>({ body: TORSO("#ff9ed2")+SKIRT("#ff9ed2",`<path d="M-54 -20 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0 q9 -14 18 0" fill="none" stroke="#fff" stroke-width="6"/><path d="M-14 -178 q14 14 28 0" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="1 7" stroke-linecap="round"/>`),
-    head:`<path d="M-36 -6 q0 -40 36 -40 q36 0 36 40 v58 q-10 12 -20 0 v-40 q-32 10 -52 -18z" fill="#f6d76b"/><circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -38 36 -36 q30 2 32 30 q-22 -20 -46 -10 q-14 6 -22 16z" fill="#f6d76b"/><circle cx="-36" cy="30" r="13" fill="#f6d76b"/><circle cx="36" cy="30" r="13" fill="#f6d76b"/>`,
+  // 二姊：粉紅澎裙＋金髮雙捲＋珍珠項鍊（剪影是裙擺超寬）
+  sis2:()=>({ body: TORSO("#ff9ed2")+`<path d="M-30 -104 L30 -104 L86 -16 q-86 26 -172 0 z" fill="#ff9ed2"/>`+
+        `<path d="M-86 -16 q14 -20 28 0 q14 -20 28 0 q14 -20 28 0 q14 -20 28 0 q14 -20 28 0 q14 -20 28 0" fill="none" stroke="#fff" stroke-width="7"/>`+
+        `<path d="M-30 -104 L30 -104" stroke="#fff" stroke-width="6"/>`+
+        `<g fill="#fff"><circle cx="-14" cy="-170" r="4"/><circle cx="0" cy="-166" r="4"/><circle cx="14" cy="-170" r="4"/></g>`,
+    head:`<path d="M-40 -6 q0 -44 40 -44 q40 0 40 44 v64 q-12 14 -24 0 v-44 q-34 12 -56 -20z" fill="#f6d76b"/>`+
+        `<circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -38 36 -36 q30 2 32 30 q-22 -20 -46 -10 q-14 6 -22 16z" fill="#f6d76b"/>`+
+        `<circle cx="-42" cy="34" r="17" fill="#f6d76b"/><circle cx="42" cy="34" r="17" fill="#f6d76b"/><circle cx="-42" cy="34" r="7" fill="#e0b84c"/><circle cx="42" cy="34" r="7" fill="#e0b84c"/>`,
     arm:"#ff9ed2"}),
-  fairy:()=>({ back:`<g opacity=".85" fill="#e8f6ff" stroke="#9ad0f5" stroke-width="3"><ellipse cx="-52" cy="-150" rx="52" ry="34" transform="rotate(-24 -52 -150)"/><ellipse cx="52" cy="-150" rx="52" ry="34" transform="rotate(24 52 -150)"/><ellipse cx="-44" cy="-104" rx="34" ry="22" transform="rotate(20 -44 -104)"/><ellipse cx="44" cy="-104" rx="34" ry="22" transform="rotate(-20 44 -104)"/></g>`,
-    body: TORSO("#fffdf2")+SKIRT("#fffdf2",`<path d="M-54 -20 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0 q9 -16 18 0" fill="none" stroke="#f2c94c" stroke-width="6"/><path d="M-30 -104 L30 -104" stroke="#f2c94c" stroke-width="8"/><path d="M0 -178 v74" stroke="#f2c94c" stroke-width="5"/>`),
-    head:`<path d="M-36 -6 q0 -40 36 -40 q36 0 36 40 v40 q-8 10 -18 0 v-30 q-30 10 -54 -10z" fill="#fff6d8"/><circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -38 36 -36 q30 2 32 30 q-22 -20 -46 -10 q-14 6 -22 16z" fill="#fff6d8"/><path d="M-24 -32 l6 -26 l10 16 l8 -22 l8 22 l10 -16 l6 26 z" fill="#f2c94c" stroke="#b8860b" stroke-width="2.5"/><circle cx="0" cy="-34" r="4" fill="#ff6b6b"/>`,
+  // 仙女教母：誇張大翅膀＋王冠＋白金澎裙（剪影是翅膀比身體大）
+  fairy:()=>({ back:`<g opacity=".92" fill="#e8f6ff" stroke="#8fc8f0" stroke-width="4"><ellipse cx="-78" cy="-166" rx="78" ry="50" transform="rotate(-28 -78 -166)"/><ellipse cx="78" cy="-166" rx="78" ry="50" transform="rotate(28 78 -166)"/><ellipse cx="-64" cy="-100" rx="52" ry="34" transform="rotate(18 -64 -100)"/><ellipse cx="64" cy="-100" rx="52" ry="34" transform="rotate(-18 64 -100)"/></g>`+
+        `<g stroke="#bfe4fb" stroke-width="3" opacity=".8"><path d="M-110 -190 L-60 -160 M-120 -160 L-70 -150 M110 -190 L60 -160 M120 -160 L70 -150"/></g>`,
+    body: TORSO("#fffdf2")+`<path d="M-30 -104 L30 -104 L92 -18 q-92 26 -184 0 z" fill="#fffdf2"/>`+
+        `<path d="M-92 -18 q15 -22 30 0 q15 -22 30 0 q15 -22 30 0 q15 -22 30 0 q15 -22 30 0 q15 -22 30 0" fill="none" stroke="#f2c94c" stroke-width="7"/>`+
+        `<path d="M-30 -104 L30 -104" stroke="#f2c94c" stroke-width="9"/><path d="M0 -178 v74" stroke="#f2c94c" stroke-width="6"/>`+
+        `<path d="M-16 -178 q16 16 32 0" fill="none" stroke="#f2c94c" stroke-width="5"/>`,
+    head:`<path d="M-40 -6 q0 -44 40 -44 q40 0 40 44 v46 q-10 12 -22 0 v-34 q-34 12 -58 -12z" fill="#fff6d8"/>`+
+        `<circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -38 36 -36 q30 2 32 30 q-22 -20 -46 -10 q-14 6 -22 16z" fill="#fff6d8"/>`+
+        `<path d="M-30 -34 l8 -34 l12 20 l10 -30 l10 30 l12 -20 l8 34 z" fill="#f2c94c" stroke="#b8860b" stroke-width="3"/><circle cx="0" cy="-36" r="5" fill="#ff6b6b"/><circle cx="-18" cy="-32" r="4" fill="#8fd3ff"/><circle cx="18" cy="-32" r="4" fill="#8fd3ff"/>`,
     arm:"#fffdf2"}),
-  prince:()=>({ back:`<path d="M-30 -176 q-46 60 -40 170 q40 18 80 0 q6 -110 -10 -170z" fill="#6a3fb0" stroke="#3d1f73" stroke-width="4"/>`,
-    body: TORSO("#c62828")+`<path d="M-28 -150 L0 -120 L28 -150" fill="none" stroke="#f2c94c" stroke-width="6"/><path d="M-26 -176 l-14 -10 M26 -176 l14 -10" stroke="#f2c94c" stroke-width="9" stroke-linecap="round"/><path d="M-28 -96 L28 -128" stroke="#f2c94c" stroke-width="7"/><g fill="#f2c94c"><circle cx="0" cy="-160" r="4"/><circle cx="0" cy="-140" r="4"/><circle cx="0" cy="-120" r="4"/></g>`,
-    head:`<circle r="34" fill="SKIN"/><path d="M-34 -8 q4 -38 34 -38 q32 0 34 36 q-14 -18 -34 -16 q-22 0 -34 18z" fill="#2b2233"/><path d="M-4 13 q-10 -8 -18 2 q10 6 18 -2z M22 13 q10 -8 18 2 q-10 6 -18 -2z" fill="#1a1a1a"/><path d="M-4 12 h26" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/>`,
+  // 王子：長披風＋肩章＋翹鬍子（剪影是披風外擴）
+  prince:()=>({ back:`<path d="M-34 -180 q-70 70 -58 196 q58 24 116 0 q12 -126 -14 -196z" fill="#6a3fb0" stroke="#3d1f73" stroke-width="5"/><path d="M-92 16 q58 24 116 0" fill="none" stroke="#f2c94c" stroke-width="5"/>`,
+    body: TORSO("#c62828")+`<path d="M-30 -150 L0 -118 L30 -150" fill="none" stroke="#f2c94c" stroke-width="7"/>`+
+        `<path d="M-28 -180 l-20 -14 M28 -180 l20 -14" stroke="#f2c94c" stroke-width="11" stroke-linecap="round"/>`+
+        `<path d="M-30 -96 L30 -128" stroke="#f2c94c" stroke-width="8"/><g fill="#f2c94c"><circle cx="0" cy="-162" r="5"/><circle cx="0" cy="-140" r="5"/><circle cx="0" cy="-118" r="5"/></g>`+
+        `<path d="M-30 -84 h60" stroke="#8a1a1a" stroke-width="6"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-34 -8 q4 -38 34 -38 q32 0 34 36 q-14 -18 -34 -16 q-22 0 -34 18z" fill="#2b2233"/>`+
+        `<path d="M-4 14 q-12 -10 -22 2 q12 8 22 -2z M22 14 q12 -10 22 2 q-12 8 -22 -2z" fill="#1a1a1a"/><path d="M-4 13 h26" stroke="#1a1a1a" stroke-width="6" stroke-linecap="round"/>`+
+        `<path d="M-20 -34 q10 -14 22 -6" fill="none" stroke="#2b2233" stroke-width="5" stroke-linecap="round"/>`,
     arm:"#c62828"}),
-  guardA:()=>({ body: TORSO("#8d99a6")+`<path d="M-28 -150 h56 M-28 -120 h56" stroke="#5f6b78" stroke-width="5"/><circle cx="0" cy="-150" r="7" fill="#f2c94c"/>`,
-    head:`<circle r="34" fill="SKIN"/><path d="M-36 -4 q0 -42 36 -42 q36 0 36 42 z" fill="#8d99a6" stroke="#5f6b78" stroke-width="4"/><rect x="-38" y="-8" width="76" height="9" rx="4" fill="#5f6b78"/><path d="M0 -46 q-10 -30 6 -36 q16 6 6 36z" fill="#e53935"/>`,
+  // 侍衛甲：頭盔＋紅纓＋面無表情
+  guardA:()=>({ body: TORSO("#8d99a6")+`<path d="M-30 -150 h60 M-30 -120 h60" stroke="#5f6b78" stroke-width="6"/><circle cx="0" cy="-150" r="9" fill="#f2c94c"/>`+
+        `<path d="M-30 -84 h60" stroke="#5f6b78" stroke-width="5"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-38 -4 q0 -46 38 -46 q38 0 38 46 z" fill="#8d99a6" stroke="#5f6b78" stroke-width="5"/><rect x="-40" y="-9" width="80" height="11" rx="4" fill="#5f6b78"/>`+
+        `<path d="M0 -50 q-14 -40 8 -46 q22 8 8 46z" fill="#e53935"/>`,
     arm:"#8d99a6"}),
-  guardB:()=>({ body: TORSO("#8d99a6")+`<path d="M-28 -150 h56 M-28 -120 h56" stroke="#5f6b78" stroke-width="5"/><circle cx="0" cy="-150" r="7" fill="#f2c94c"/>`,
-    head:`<circle r="34" fill="SKIN"/><path d="M-36 -4 q0 -42 36 -42 q36 0 36 42 z" fill="#8d99a6" stroke="#5f6b78" stroke-width="4"/><rect x="-38" y="-8" width="76" height="9" rx="4" fill="#5f6b78"/><path d="M0 -46 q-12 -34 8 -38 q18 8 6 38z" fill="#fdd835"/><path d="M2 -22 l12 -8" stroke="#222" stroke-width="3" stroke-linecap="round"/>`,
+  // 侍衛乙：頭盔＋黃纓＋歪斜（愛搞砸）
+  guardB:()=>({ body: TORSO("#8d99a6")+`<path d="M-30 -150 h60 M-30 -120 h60" stroke="#5f6b78" stroke-width="6"/><circle cx="0" cy="-150" r="9" fill="#f2c94c"/>`+
+        `<path d="M-30 -84 h60" stroke="#5f6b78" stroke-width="5"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-38 -4 q0 -46 38 -46 q38 0 38 46 z" fill="#8d99a6" stroke="#5f6b78" stroke-width="5"/><rect x="-40" y="-9" width="80" height="11" rx="4" fill="#5f6b78"/>`+
+        `<path d="M0 -50 q-16 -44 10 -48 q24 10 8 48z" fill="#fdd835"/><path d="M4 -24 l16 -10" stroke="#222" stroke-width="4" stroke-linecap="round"/>`,
     arm:"#8d99a6"}),
-  red:()=>({ back:`<path d="M-34 -170 q-40 70 -34 150 q34 16 68 0 q6 -80 -34 -150z" fill="#d32f2f"/>`,
-    body: TORSO("#f5f0e6")+SKIRT("#d32f2f",`<path d="M-22 -96 L22 -96 L28 -34 q-28 10 -56 0z" fill="#f5f0e6"/><path d="M-22 -96 L-12 -176 M22 -96 L12 -176" stroke="#f5f0e6" stroke-width="5"/>`),
-    head:`<circle r="34" fill="SKIN"/><path d="M-38 6 q-6 -52 38 -52 q44 0 38 52 q-10 -30 -38 -30 q-28 0 -38 30z" fill="#d32f2f"/><path d="M-30 -6 q6 -30 30 -30 q24 0 30 30 q-18 -16 -30 -14 q-14 0 -30 14z" fill="#5a3b28"/>`,
+  // 小紅帽：大紅斗篷＋籃子
+  red:()=>({ back:`<path d="M-38 -176 q-56 80 -48 176 q48 22 96 0 q8 -96 -48 -176z" fill="#d32f2f" stroke="#8a1a1a" stroke-width="4"/>`,
+    body: TORSO("#f5f0e6")+`<path d="M-30 -104 L30 -104 L56 -18 q-56 18 -112 0 z" fill="#d32f2f"/>`+
+        `<path d="M-22 -96 L22 -96 L28 -32 q-28 10 -56 0z" fill="#f5f0e6"/><path d="M-22 -96 L-12 -178 M22 -96 L12 -178" stroke="#f5f0e6" stroke-width="6"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-42 8 q-8 -58 42 -58 q50 0 42 58 q-12 -34 -42 -34 q-30 0 -42 34z" fill="#d32f2f" stroke="#8a1a1a" stroke-width="4"/>`+
+        `<path d="M-30 -6 q6 -30 30 -30 q24 0 30 30 q-18 -16 -30 -14 q-14 0 -30 14z" fill="#5a3b28"/><path d="M-6 20 q12 8 24 0" fill="none" stroke="#7a3b2e" stroke-width="4" stroke-linecap="round"/>`,
     arm:"#d32f2f"}),
-  wolf:()=>({ back:`<path d="M-26 -90 q-60 -10 -56 -70 q18 26 56 34z" fill="#6b7684" stroke="#4c5561" stroke-width="3"/>`,
-    body: TORSO("#8e99a6")+`<path d="M-14 -178 q14 16 28 0 v40 q-14 12 -28 0z" fill="#c9d1da"/>`,
-    head:`<path d="M-30 -22 l-8 -34 l22 14z M30 -22 l8 -34 l-22 14z" fill="#6b7684" stroke="#4c5561" stroke-width="3"/><circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -34 34 -34 q28 0 34 34 q-18 -14 -34 -12 q-18 0 -34 12z" fill="#6b7684"/><path d="M4 6 q26 -4 30 10 q-4 12 -30 8z" fill="#c9d1da"/><ellipse cx="33" cy="13" rx="6" ry="4.5" fill="#222"/>`,
+  // 大野狼：尖耳＋大尾巴＋狼吻
+  wolf:()=>({ back:`<path d="M-28 -92 q-84 -14 -76 -92 q26 36 76 46z" fill="#6b7684" stroke="#3d4650" stroke-width="4"/>`,
+    body: TORSO("#8e99a6")+`<path d="M-16 -180 q16 18 32 0 v44 q-16 14 -32 0z" fill="#c9d1da"/>`+
+        `<path d="M-30 -84 h60" stroke="#6b7684" stroke-width="5"/>`,
+    head:`<path d="M-32 -22 l-12 -44 l28 18z M32 -22 l12 -44 l-28 18z" fill="#6b7684" stroke="#3d4650" stroke-width="4"/>`+
+        `<circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -34 34 -34 q28 0 34 34 q-18 -14 -34 -12 q-18 0 -34 12z" fill="#6b7684"/>`+
+        `<path d="M4 6 q30 -6 36 12 q-6 16 -36 10z" fill="#c9d1da" stroke="#3d4650" stroke-width="3"/><ellipse cx="38" cy="15" rx="7" ry="5.5" fill="#111"/>`+
+        `<path d="M14 26 l4 8 l4 -8" fill="#fff" stroke="#3d4650" stroke-width="1.5"/>`,
     arm:"#8e99a6"}),
-  teller:()=>({ body: TORSO("#7a5a3c")+SKIRT("#7a5a3c",`<path d="M-10 -178 v90" stroke="#d9c7a8" stroke-width="6"/>`),
-    head:`<circle r="34" fill="SKIN"/><path d="M-34 -6 q2 -34 34 -34 q32 0 34 34 q-16 -14 -34 -12 q-18 0 -34 12z" fill="#ddd"/><path d="M-16 18 q16 26 32 0 q-16 8 -32 0z" fill="#ddd"/><g fill="none" stroke="#333" stroke-width="3"><circle cx="-2" cy="-4" r="9"/><circle cx="20" cy="-4" r="9"/><path d="M7 -4 h4"/></g>`,
+  // 跟班：矮一截、白金制服＋紅領結＋小本子
+  sidekick:()=>({ body: TORSO("#f7f3e8")+`<path d="M-30 -104 L30 -104 L34 -50 L-34 -50z" fill="#e8dfc8"/><path d="M-34 -50 L34 -50 L30 -36 L-30 -36z" fill="#d8ceb4"/>`+
+        `<path d="M-10 -178 L0 -160 L10 -178 Z" fill="#fff"/><path d="M-10 -170 l10 7 l10 -7 l0 14 l-10 -7 l-10 7z" fill="#c62828"/>`+
+        `<rect x="-32" y="-150" width="64" height="8" fill="#c9a227"/>`+
+        `<rect x="18" y="-136" width="22" height="28" rx="2" fill="#fff" stroke="#221a30" stroke-width="3"/><path d="M22 -128 h14 M22 -122 h14 M22 -116 h10" stroke="#8a8a8a" stroke-width="2"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-34 -8 q6 -36 34 -36 q30 2 34 30 q-20 -18 -44 -10 q-16 6 -24 16z" fill="#3b2f2f"/>`+
+        `<path d="M-36 -14 q10 -32 36 -32 q26 0 36 32 q-12 -14 -36 -14 q-24 0 -36 14z" fill="#f7f3e8"/><rect x="-38" y="-20" width="76" height="9" rx="4" fill="#c9a227"/>`,
+    arm:"#f7f3e8"}),
+  // 說書人：灰髮＋眼鏡＋長袍
+  teller:()=>({ body: TORSO("#7a5a3c")+`<path d="M-30 -104 L30 -104 L52 -18 q-52 16 -104 0 z" fill="#7a5a3c"/>`+
+        `<path d="M-10 -178 v90" stroke="#d9c7a8" stroke-width="7"/>`,
+    head:`<circle r="34" fill="SKIN"/><path d="M-34 -6 q2 -34 34 -34 q32 0 34 34 q-16 -14 -34 -12 q-18 0 -34 12z" fill="#ddd"/>`+
+        `<path d="M-16 18 q16 26 32 0 q-16 8 -32 0z" fill="#ddd"/>`+
+        `<g fill="none" stroke="#333" stroke-width="4"><circle cx="-2" cy="-4" r="10"/><circle cx="20" cy="-4" r="10"/><path d="M8 -4 h2"/></g>`,
     arm:"#7a5a3c"})
 };
 function styleOf(n,s){ const st = STYLE[n]; if(st) return st(CAST[n],s); const c=CAST[n]; return {
@@ -804,19 +919,25 @@ function styleOf(n,s){ const st = STYLE[n]; if(st) return st(CAST[n],s); const c
 
 const A = {};   // 角色 DOM
 function buildActor(n){
-  const c=CAST[n]; const root=el("g",null,L.actors); const lean=el("g",null,root);
+  const c=CAST[n]; const root=el("g",{id:"actor_"+n},L.actors); const lean=el("g",null,root);
   const back=el("g",null,lean), legL=el("g",{transform:`translate(${HIP.L})`},lean), legR=el("g",{transform:`translate(${HIP.R})`},lean);
   const body=el("g",null,lean), armL=el("g",null,lean), armR=el("g",null,lean), head=el("g",null,lean);
   legL.innerHTML=drawLeg(c); legR.innerHTML=drawLeg(c);
-  A[n]={root,lean,back,legL,legR,body,armL,armR,head,key:"",footKey:"",c};
+  const shadow=el("ellipse",{rx:52,ry:13,fill:"url(#gShadow)"},L.shadows);
+  A[n]={root,lean,back,legL,legR,body,armL,armR,head,shadow,key:"",footKey:"",c};
   A[n].footL=legL.querySelector(".foot"); A[n].footR=legR.querySelector(".foot");
 }
 ACTORS.forEach(buildActor);
 
 function applyActor(n,s){
   const a=A[n], c=a.c;
-  if(!s.vis){ a.root.setAttribute("display","none"); return; }
-  a.root.removeAttribute("display");
+  if(!s.vis){ a.root.setAttribute("display","none"); a.shadow.setAttribute("display","none"); return; }
+  a.root.removeAttribute("display"); a.shadow.removeAttribute("display");
+  // 腳下陰影：跳得越高越小越淡
+  const lift=Math.max(0, -(s.dy||0)-(s.bdy||0)*0.4);
+  const shK=Math.max(0.45, 1-lift/90);
+  a.shadow.setAttribute("transform",`translate(${s.x.toFixed(1)},${(s.y+2).toFixed(1)}) scale(${((c.scale*(s.sqx??1))*shK).toFixed(3)},${(c.scale*shK).toFixed(3)})`);
+  a.shadow.setAttribute("opacity",(0.95*shK).toFixed(2));
   const sc=c.scale*(s.scale||1), fx=s.face*(s.sqx??1), fy=s.sqy??1;
   a.root.setAttribute("transform",`translate(${s.x.toFixed(1)},${s.y.toFixed(1)}) scale(${(fx*sc).toFixed(3)},${(fy*sc).toFixed(3)}) rotate(${(s.rot||0).toFixed(1)})`);
   a.lean.setAttribute("transform",`translate(0,${((s.bdy||0)+(s.dy||0)).toFixed(1)}) rotate(${s.lean.toFixed(1)},0,-84)`);
@@ -867,9 +988,34 @@ function resolveWho(w){
   if(w==="all") return ACTORS.filter(n=>n!=="teller");
   return Array.isArray(w)? w : [w];
 }
+/* 音訊對齊：把「有聲音的台詞」依實際音檔長度排開，動作與音效跟著台詞走。
+   做法：依劇本順序掃過，講話中的台詞會佔住一段時間；下一筆事件若落在佔用區間內，
+   就往後推到講完之後（gap 秒）。所以動畫會「等」聲音，不會相衝。
+   結果：每筆事件得到 _t（對齊後的劇本時間）。 */
+function alignAudio(){
+  const gap = ALIGN.gap;
+  let busyUntil = 0;      // 目前講到幾秒
+  for(const e of TIMELINE){
+    const want = sec(e.t);
+    const dur = (e.type==="narr"||e.type==="voice") ? (AUDIO_DUR[e.id]||0) : 0;
+    let t = want;
+    if(dur>0){
+      // 台詞本身：若前一句還沒講完就等它；allowOverlap 的台詞可以疊上去
+      if(!e.allowOverlap && t < busyUntil + gap) t = busyUntil + gap;
+      e._t = t; busyUntil = t + dur + (e.delay||0);
+    } else {
+      // 動作、音效、跳舞：不能落在講話中段（會蓋掉台詞），推到講完
+      if(t < busyUntil) t = busyUntil;
+      e._t = t;
+      if(e.type==="dance") busyUntil = t;   // 跳舞本身不佔時間
+    }
+  }
+}
+
 function compile(){
+  alignAudio();
   TIMELINE.forEach((e,idx)=>{
-    e._t = sec(e.t); e._i = idx;
+    e._i = idx;
     if(e.type==="dance"){ e._dur = CONFIG.dance[e.id].dur; DANCES.push(e); return; }
     if(e.type==="camera"){ tracks.camera.push(e); return; }
     if(e.type!=="action") return;
@@ -908,7 +1054,11 @@ function compile(){
     TIMELINE.forEach(e=>{ if(e!==d && e._t>d._t && e._t<next) next=e._t; });
     d._hold = Math.max(0, Math.min(d.settle!==undefined? d.settle : 1.0, next-d._t-0.05));
   });
-  FILM_TOTAL = sec("2:34") + DANCES.reduce((a,d)=>a+d._dur,0);
+  // 總長＝對齊後最後一筆的時間 + 該筆時長 + 收尾
+  let lastT = 0;
+  TIMELINE.forEach(e=>{ const d=(e.type==="narr"||e.type==="voice")?(AUDIO_DUR[e.id]||0):0; lastT=Math.max(lastT, e._t + d); });
+  const scriptLen = Math.max(sec("2:34"), lastT + 0.6);
+  FILM_TOTAL = scriptLen + DANCES.reduce((a,d)=>a+d._dur,0);
 }
 let FILM_TOTAL = 0;
 
@@ -962,12 +1112,58 @@ function anchorPos(s, anchor){
 const FX = { petals:el("g",null,L.fx), sparkle:el("g",null,L.fx), holy:el("g",null,L.fx), impact:el("g",null,L.fx) };
 const LIGHT = { beams:el("g",null,L.lights), notes:el("g",null,L.lights) };
 const FX_T = { petals:"1:08", sparkle:"0:49", holy:"2:06", impact:"1:53.9" };
+const FX_ZZZ = el("g", null, L.fx);   // 睡覺的 Zzz
+// 臉部特寫框：全景下臉太小，冷面笑點需要放大。舞台不動，只在角落開一個窗。
+const CLOSEUP = { g:el("g",{display:"none"},L.fx), id:null };
+CLOSEUP.g.innerHTML = `
+  <defs><clipPath id="cuClip"><circle cx="0" cy="0" r="118"/></clipPath></defs>
+  <circle cx="0" cy="0" r="126" fill="#1a1426" stroke="#ffd166" stroke-width="8"/>
+  <circle cx="0" cy="0" r="126" fill="none" stroke="#221a30" stroke-width="3"/>
+  <g clip-path="url(#cuClip)"><rect x="-120" y="-120" width="240" height="240" fill="#2a2140"/>
+    <g id="cuBody"></g></g>
+  <path d="M-96 96 l-34 34 l52 -18 z" fill="#ffd166"/>`;
 const BEAM_COL = ["#ff5d73","#ffd166","#5ce1e6","#b388ff","#7CFC8a","#ff9ed2"];
 for(let i=0;i<6;i++) el("path",{d:"M0 0 L-90 900 L90 900 Z",fill:BEAM_COL[i],opacity:"0"},LIGHT.beams);
 const NOTE_ELS=[]; for(let i=0;i<12;i++){ const t=el("text",{fontSize:"54",textAnchor:"middle",fill:BEAM_COL[i%6]},LIGHT.notes); t.textContent=["♪","♫","♬"][i%3]; NOTE_ELS.push(t); }
 LIGHT.beams.setAttribute("style","mix-blend-mode:screen");
 
+// 哪些時間點要開特寫框（劇本明寫的冷面笑點）
+const CLOSEUPS = [ {t0:"0:18", t1:"0:20.3", who:"cindy"}, {t0:"2:18.9", t1:"2:22", who:"prince"} ];
+function closeupAt(T){
+  for(const c of CLOSEUPS){ const a=sec(c.t0), b=sec(c.t1); if(T>=a && T<b) return c.who; }
+  return null;
+}
+function cuFade(T){
+  for(const c of CLOSEUPS){ const a=sec(c.t0), b=sec(c.t1); if(T>=a && T<b) return Math.min(1,(T-a)/0.18,(b-T)/0.25); }
+  return 0;
+}
 function renderFX(T, inDance, d, dancerNames){
+  // 臉部特寫框
+  const cu = closeupAt(T);
+  if(cu){
+    const s=states[cu];
+    if(s && s.vis){
+      const k=2.6, cx=cu==="cindy"?200:1260, cy=230;
+      CLOSEUP.g.setAttribute("display","inline");
+      CLOSEUP.g.setAttribute("transform",`translate(${cx},${cy})`);
+      // 直接複製頭部與身體上緣，置中放大（頭部原點在 HEADC=[0,-198]）
+      const body=$("cuBody");
+      const key=s.eyes+"|"+s.mouth+"|"+(s.front?1:0);
+      if(CLOSEUP.id!==cu+"|"+key){
+        CLOSEUP.id=cu+"|"+key;
+        body.innerHTML = `<g transform="scale(${s.face})"><g transform="translate(0,8)">${A[cu].head.innerHTML}</g></g>`;
+      }
+      body.setAttribute("transform",`scale(${k})`);
+      CLOSEUP.g.setAttribute("opacity", cuFade(T).toFixed(2));
+    }
+  } else { CLOSEUP.g.setAttribute("display","none"); CLOSEUP.id=null; }
+  // Zzz：只在開場（0–7.6 秒，灰姑娘睡著）時飄
+  const tz=T-sec("0:00"); FX_ZZZ.innerHTML="";
+  if(tz>=0 && tz<7.6){
+    for(let i=0;i<3;i++){ const ph=((tz*0.55+i/3)%1);
+      const x=392+ph*40+i*4, y=560-ph*80, sz=16+ph*16, op=(ph<0.2?ph/0.2:ph>0.75?(1-ph)/0.25:1);
+      FX_ZZZ.innerHTML += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${sz.toFixed(0)}" font-weight="800" fill="#bfe4fb" opacity="${op.toFixed(2)}" transform="rotate(${(-12+i*10).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})">Z</text>`; }
+  }
   // 紙花瓣
   const tp=T-sec(FX_T.petals); FX.petals.innerHTML="";
   if(tp>=0 && tp<9){ for(let i=0;i<22;i++){ const r1=rnd(i+1), r2=rnd(i+7), r3=rnd(i+13);
