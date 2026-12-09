@@ -388,13 +388,13 @@ const TIMELINE = [
   {t:"1:44", type:"narr",  id:"N14"},
   {t:"1:44", type:"action", who:"prince", pose:"stand", loop:null, face:-1},
   {t:"1:44", type:"action", who:"sis1", vis:true, x:-160, y:680, pose:"walk", loop:"walk", loopDur:0.8},
-  {t:"1:44", type:"action", who:"sis1", x:520, mv:0.8},
+  {t:"1:44", type:"action", who:"sis1", x:560, mv:0.8},
   {t:"1:44", type:"action", who:"sis2", vis:true, x:-160, y:690, pose:"walk", loop:"walk", loopDur:0.8},
-  {t:"1:44", type:"action", who:"sis2", x:360, mv:0.8},
+  {t:"1:44", type:"action", who:"sis2", x:330, mv:0.8},
   {t:"1:44", type:"action", who:"dad", vis:true, x:-160, y:690, pose:"walk", loop:"walk", loopDur:0.8},
-  {t:"1:44", type:"action", who:"dad", x:210, mv:0.8},
+  {t:"1:44", type:"action", who:"dad", x:160, mv:0.8},
   {t:"1:44.6", type:"action", who:"sis1", pose:"tryShoe", loop:null},
-  {t:"1:44.8", type:"action", who:"spare", attach:"sis1", anchor:"footL", dx:-34, dy:10, rot:0, mv:0.3},
+  {t:"1:44.8", type:"action", who:"spare", attach:"sis1", anchor:"footL", dx:-30, dy:4, rot:0, mv:0.3},
   {t:"1:46", type:"voice", id:"V19"},
   {t:"1:46", type:"action", who:"sis1", pose:"proud", loop:"bob"},
   {t:"1:47", type:"action", who:"prince", pose:"shakeHead", loop:"shakeHead", face:-1},
@@ -406,8 +406,8 @@ const TIMELINE = [
   {t:"1:50", type:"action", who:"guardA", x:700, mv:0.5, pose:"present", loop:null},
   {t:"1:50", type:"action", who:"guardB", x:1000, mv:0.5, pose:"stand", loop:null},
   {t:"1:50", type:"action", who:"spare", attach:"guardA", anchor:"handR", dx:0, dy:-10, mv:0.3},
-  {t:"1:50", type:"action", who:"sis1", x:300, mv:0.5, pose:"pout", loop:"walk", loopDur:0.5},
-  {t:"1:50.6", type:"action", who:"sis2", x:520, mv:0.6, pose:"elegant", loop:"walk", loopDur:0.6},
+  {t:"1:50", type:"action", who:"sis1", x:230, mv:0.5, pose:"pout", loop:"walk", loopDur:0.5},
+  {t:"1:50.6", type:"action", who:"sis2", x:560, mv:0.6, pose:"elegant", loop:"walk", loopDur:0.6},
   {t:"1:52", type:"voice", id:"V20"},
   {t:"1:52.4", type:"action", who:"sis2", pose:"tryShoe", loop:null},
   {t:"1:52.5", type:"action", who:"spare", attach:"sis2", anchor:"footL", dx:0, dy:4, mv:0.3},
@@ -421,16 +421,18 @@ const TIMELINE = [
   {t:"1:55", type:"narr",  id:"N16"},
   {t:"1:55", type:"action", who:"prince", pose:"stand", loop:null, face:-1},
   {t:"1:55", type:"action", who:"dad", x:470, mv:0.5, pose:"push", loop:"walk", loopDur:0.5},
-  {t:"1:55.3", type:"action", who:"sis1", x:130, mv:0.4, pose:"shock"},
-  {t:"1:55.3", type:"action", who:"sis2", x:240, mv:0.4, pose:"shock"},
-  {t:"1:55.6", type:"action", who:"dad", x:690, mv:0.5, pose:"walk", face:-1, loop:"walk", loopDur:0.5},
-  {t:"1:55.9", type:"action", who:"dad", pose:"innocent", loop:null, face:-1},
-  {t:"1:55.9", type:"action", who:"pink", vis:true, attach:"dad", anchor:"handR", dx:0, dy:-4, mv:0.01},  // 從西裝內袋掏出螢光粉夾腳拖
-  {t:"1:56.3", type:"action", who:"dad", pose:"swap", loop:null},
-  {t:"1:56.6", type:"action", who:"spare", attach:"dad", anchor:"handL", dx:0, dy:0, mv:0.2},
-  {t:"1:56.6", type:"action", who:"pink", attach:null, x:800, y:690, mv:0.25, rot:0},
-  {t:"1:57.4", type:"action", who:"dad", pose:"innocent", loop:"bob", x:600, mv:0.5, face:1},
-  {t:"1:57.6", type:"action", who:"spare", vis:false},   // 真鞋被收進西裝
+  {t:"1:55.3", type:"action", who:"sis1", x:-120, mv:0.6, pose:"shock", loop:"walk", loopDur:0.6},
+  {t:"1:55.3", type:"action", who:"sis2", x:-120, mv:0.6, pose:"shock", loop:"walk", loopDur:0.6},
+  {t:"1:56", type:"action", who:["sis1","sis2"], vis:false},
+  // ── 繼爸換鞋（劇本：偷偷把地上那隻換掉，要讓觀眾看得到）──
+  {t:"1:55.6", type:"action", who:"dad", x:720, mv:0.5, pose:"walk", face:-1, loop:"walk", loopDur:0.5},
+  {t:"1:55.9", type:"action", who:"dad", pose:"innocent", loop:null, face:-1},          // 背對王子，裝沒事
+  {t:"1:56.0", type:"action", who:"pink", vis:true, attach:"dad", anchor:"handR", dx:0, dy:-4, mv:0.01},   // 從西裝內袋掏出螢光粉拖鞋
+  {t:"1:56.4", type:"action", who:"dad", pose:"swap", loop:null},                       // 蹲下換鞋
+  {t:"1:56.5", type:"action", who:"spare", attach:"dad", anchor:"handL", dx:0, dy:0, mv:0.2},              // 真鞋被撿起來
+  {t:"1:56.6", type:"action", who:"pink", attach:null, x:800, y:690, mv:0.25, rot:0},                      // 螢光拖鞋放到地上（原來真鞋的位置）
+  {t:"1:57.3", type:"action", who:"dad", pose:"innocent", loop:"bob", x:560, mv:0.5, face:1},              // 站起來轉身，裝無辜
+  {t:"1:57.4", type:"action", who:"spare", vis:false},                                                  // 真鞋收進西裝
   {t:"1:57.6", type:"action", who:"pink", attach:"prince", anchor:"handR", dx:0, dy:-10, mv:0.3},
   {t:"1:57.6", type:"action", who:"prince", pose:"inspect", loop:null},
   {t:"1:58", type:"voice", id:"V21"},
@@ -534,9 +536,15 @@ const FORMATIONS = {
   // 側幕待命
   wings: { d1:{x:-200,y:640}, d2:{x:-240,y:660}, d3:{x:-280,y:680} },
   // 結尾全班 30 人：前排 15、後排 15
-  finale: (()=>{ const front=["sis1","dad","sis2","guardA","fairy","wolf","red","cindy","prince","guardB","d1","d2","d3","c01","c02"];
-    const f={}, b={}; front.forEach((n,i)=>f[n]={x:130+i*95,y:690,face:i<6?1:-1});
-    CROWD.slice(2).forEach((n,i)=>b[n]={x:160+i*91,y:606,face:i<7?1:-1}); return Object.assign(f,b); })()
+  finale: (()=>{
+    // 前排：兩位主角站正中央，親友分列兩側
+    const front=["sis1","dad","sis2","guardA","fairy","cindy","prince","guardB","d1","d2","d3","c01","c02"];
+    const f={}, b={};
+    front.forEach((n,i)=>f[n]={x:150+i*100,y:(n==="cindy"||n==="prince")?714:694,face:i<6?1:-1});
+    // 後排：錯開站，避免被前排擋住；小紅帽與大野狼混在人群裡
+    const back=["red","wolf", ...CROWD];
+    back.forEach((n,i)=>b[n]={x:170+i*76,y:606,face:i<8?1:-1});
+    return Object.assign(f,b); })()
 };
 
 /* ───────────────────────── 6. 初始狀態 ───────────────────────── */
@@ -1129,12 +1137,19 @@ LIGHT.beams.setAttribute("style","mix-blend-mode:screen");
 
 // 哪些時間點要開特寫框（劇本明寫的冷面笑點）
 const CLOSEUPS = [ {t0:"0:18", t1:"0:20.3", who:"cindy"}, {t0:"2:18.9", t1:"2:22", who:"prince"} ];
+// 換鞋特寫：時間跟著「螢光拖鞋出現」那一筆（對齊後的時間），不要寫死劇本時間
+function swapWindow(){
+  const e = TIMELINE.find(x=>x.who==="pink" && x.vis===true);
+  return e ? {t0:e._t-0.9, t1:e._t+1.7} : null;
+}
 function closeupAt(T){
   for(const c of CLOSEUPS){ const a=sec(c.t0), b=sec(c.t1); if(T>=a && T<b) return c.who; }
+  const w=swapWindow(); if(w && T>=w.t0 && T<w.t1) return "dad";
   return null;
 }
 function cuFade(T){
   for(const c of CLOSEUPS){ const a=sec(c.t0), b=sec(c.t1); if(T>=a && T<b) return Math.min(1,(T-a)/0.18,(b-T)/0.25); }
+  const w=swapWindow(); if(w && T>=w.t0 && T<w.t1) return Math.min(1,(T-w.t0)/0.18,(w.t1-T)/0.25);
   return 0;
 }
 function renderFX(T, inDance, d, dancerNames){
