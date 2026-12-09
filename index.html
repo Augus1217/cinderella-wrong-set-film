@@ -1215,7 +1215,10 @@ function renderFX(T, inDance, d, dancerNames){
 let SUB_ENTRIES = [];
 function initSubs(){ SUB_ENTRIES = TIMELINE.filter(e=>e.type==="narr"||e.type==="voice").sort((a,b)=>a._ft-b._ft);
 SUB_ENTRIES.forEach((e,i)=>{ const next=SUB_ENTRIES[i+1]; const gap=next? next._ft-e._ft : 4;
-  const a=AUDIO[e.id]; const len=(a.tts||"").length; e._dur=Math.min(gap, Math.max(2.2, len*0.26+0.8)); }); }
+  // 有真音檔就用實際長度（多留 0.5 秒讓觀眾看完），否則用文字長度估算
+  const real=AUDIO_DUR[e.id];
+  const want = real ? real+0.5 : Math.max(2.2, (AUDIO[e.id].tts||"").length*0.26+0.8);
+  e._dur=Math.min(gap, want); }); }
 function subHTML(e){
   const a=AUDIO[e.id]; if(!a) return "";
   if(e.type==="narr") return `<span style="color:#fff">${a.tts}</span>`;
