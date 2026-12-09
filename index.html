@@ -636,7 +636,7 @@ const PROPS = {
   pink:    {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
   horn:    {layer:"front", init:{x:0,y:0,rot:0,vis:true, attach:"guardB",anchor:"handL",dx:0,dy:-4}},
   basket:  {layer:"front", init:{x:0,y:0,rot:0,vis:true, attach:"red",anchor:"handR",dx:0,dy:6}},
-  book:    {layer:"front", init:{x:0,y:0,rot:0,vis:true, attach:"teller",anchor:"handR",dx:-6,dy:2}},
+  book:    {layer:"front", init:{x:0,y:0,rot:0,vis:true, attach:"teller",anchor:"handL",dx:-10,dy:6}},
   bucketA: {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}},
   bucketB: {layer:"front", init:{x:0,y:0,rot:0,vis:false,attach:null,anchor:null,dx:0,dy:0}}
 };
@@ -689,11 +689,11 @@ const POSES = {
   evil:P({armL:30,armR:30,eyes:"evil",mouth:"evil"}), snap:P({armR:162,lean:-6,eyes:"evil",mouth:"evil"}),
   whisper:P({armR:142,tilt:12,mouth:"o"}), command:P({armR:176,lean:-8,eyes:"angry",mouth:"open"}),
   lecture:P({armR:112,armL:36,lean:-4,tilt:-6,eyes:"closed",mouth:"open"}),
-  facepalm:P({armR:158,tilt:16,lean:8,bdy:6,eyes:"closed",mouth:"flat"}),
+  facepalm:P({armR:176,tilt:18,lean:8,bdy:6,eyes:"closed",mouth:"flat"}),
   read:P({armL:60,armR:60,lean:10,eyes:"closed",mouth:"flat"}),
   sigh:P({lean:16,bdy:10,armL:30,armR:30,tilt:14,eyes:"closed",mouth:"frown"}),
   flip:P({armR:96,armL:54,lean:6,eyes:"open",mouth:"flat"}),
-  facepalmT:P({armR:160,tilt:18,lean:8,bdy:6,eyes:"closed",mouth:"flat"}),
+  facepalmT:P({armR:176,armL:46,tilt:22,lean:10,bdy:8,eyes:"closed",mouth:"flat"}),
   shakeT:P({tilt:-6,lean:4,eyes:"closed",mouth:"frown"}), hit:P({lean:-26,tilt:-22,armL:60,armR:60,bdy:-10,eyes:"stun",mouth:"grit"}),
   run:P({lean:12,eyes:"wide",mouth:"open"})
 };
@@ -1015,6 +1015,7 @@ function styleOf(n,s){ const st = STYLE[n]; if(st) return st(CAST[n],s); const c
   arm:c.tint }; }
 
 const A = {};   // 角色 DOM
+const HAND_ON_HEAD = new Set(["facepalmT","facepalm"]);   // 手放頭上的姿勢
 function buildActor(n){
   const c=CAST[n]; const root=el("g",{id:"actor_"+n},L.actors); const lean=el("g",null,root);
   const back=el("g",null,lean), legL=el("g",{transform:`translate(${HIP.L})`},lean), legR=el("g",{transform:`translate(${HIP.R})`},lean);
@@ -1022,7 +1023,7 @@ function buildActor(n){
   const body=el("g",null,upper), armL=el("g",null,upper), armR=el("g",null,upper), head=el("g",null,upper);
   legL.innerHTML=drawLeg(c); legR.innerHTML=drawLeg(c);
   const shadow=el("ellipse",{rx:52,ry:13,fill:"url(#gShadow)"},L.shadows);
-  A[n]={root,lean,back,legL,legR,body,armL,armR,head,upper,shadow,key:"",footKey:"",c};
+  A[n]={root,lean,back,legL,legR,body,armL,armR,head,upper,shadow,key:"",footKey:"",armOnTop:false,c};
   A[n].footL=legL.querySelector(".foot"); A[n].footR=legR.querySelector(".foot");
 }
 ACTORS.forEach(buildActor);
@@ -1042,6 +1043,13 @@ function applyActor(n,s){
   // bend：只後仰上半身（軀幹、手、頭），腿保持站立 —— 「直挺挺向後彎腰」
   const bq=(s.bend||0);
   if(a.upper) a.upper.setAttribute("transform",`rotate(${bq.toFixed(1)},0,-104)`);
+  // 手放頭上的姿勢（扶額）：手臂要畫在頭的前面，否則被頭擋住
+  const onHead = HAND_ON_HEAD.has(s.pose);
+  if(onHead !== a.armOnTop){
+    a.armOnTop = onHead;
+    if(onHead) a.upper.appendChild(a.armR);      // 移到最後 → 畫在最上層
+    else a.upper.insertBefore(a.armR, a.head);   // 還原：手在頭下面
+  }
   a.armL.setAttribute("transform",`translate(${SH.L}) rotate(${s.armL.toFixed(1)})`);
   a.armR.setAttribute("transform",`translate(${SH.R}) rotate(${(-s.armR).toFixed(1)})`);
   a.legL.setAttribute("transform",`translate(${HIP.L}) rotate(${s.legL.toFixed(1)})`);
