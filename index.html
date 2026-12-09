@@ -1164,6 +1164,7 @@ const FX = { petals:el("g",null,L.fx), sparkle:el("g",null,L.fx), holy:el("g",nu
 const LIGHT = { beams:el("g",null,L.lights), notes:el("g",null,L.lights) };
 const FX_T = { petals:"1:08", sparkle:"0:49", holy:"2:06", impact:"1:53.9" };
 const FX_ZZZ = el("g", null, L.fx);   // 睡覺的 Zzz
+const FX_SWISH = el("g", null, L.fx); // 紙團進垃圾桶
 // 臉部特寫框：全景下臉太小，冷面笑點需要放大。舞台不動，只在角落開一個窗。
 const CLOSEUP = { g:el("g",{display:"none"},L.fx), id:null };
 CLOSEUP.g.innerHTML = `
@@ -1233,6 +1234,14 @@ function renderFX(T, inDance, d, dancerNames){
     }
     }
   } else { CLOSEUP.g.setAttribute("display","none"); CLOSEUP.id=null; }
+  // 進球特效：紙團進桶的瞬間（劇本：往後一拋，正中）
+  const tsw=T-sec("0:27.1"); FX_SWISH.innerHTML="";
+  if(tsw>=0 && tsw<0.8){
+    const k=tsw/0.8, cx=430, cy=620;
+    FX_SWISH.innerHTML = [0,1,2,3,4,5].map(i=>{ const a=-Math.PI/2+(i-2.5)*0.42, r=26+k*70;
+      return `<path transform="translate(${(cx+Math.cos(a)*r).toFixed(1)},${(cy+Math.sin(a)*r).toFixed(1)}) scale(${(1.3-k).toFixed(2)})" d="M0 -12 l3.5 8.5 l9 1 l-6.5 6 l2 9 l-8 -4.5 l-8 4.5 l2 -9 l-6.5 -6 l9 -1z" fill="#ffe14d" stroke="#ff7a00" stroke-width="1.5"/>`;
+    }).join("") + `<circle cx="${cx}" cy="${cy}" r="${(20+k*46).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(4*(1-k)).toFixed(1)}" opacity="${(1-k).toFixed(2)}"/>`;
+  }
   // Zzz：只在開場（0–7.6 秒，灰姑娘睡著）時飄
   const tz=T-sec("0:00"); FX_ZZZ.innerHTML="";
   if(tz>=0 && tz<7.6){
