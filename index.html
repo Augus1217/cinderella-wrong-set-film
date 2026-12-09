@@ -1155,9 +1155,10 @@ function sfx(id, p=0, durOverride){
   }
 }
 function fireAudio(e){
-  const a=AUDIO[e.id]; if(!a) return;
+  const id = (e.type==="dance" && e.music) ? e.music : e.id;
+  const a=AUDIO[id]; if(!a) return;
   const musicDur = e.type==="dance" ? e._dur : undefined;
-  if(a.src) playFile(a.src, undefined, e.id); else if(a.tts) speak(e.id); else sfx(e.id, e.p||0, musicDur);
+  if(a.src) playFile(a.src, undefined, id); else if(a.tts) speak(id); else sfx(id, e.p||0, musicDur);
 }
 function fireRange(from,to){
   for(const e of TIMELINE){
