@@ -144,7 +144,7 @@ const AUDIO = {
   V07:{src:null,who:["fairy"],tts:"咦？",lang:"zh-TW",pitch:1.6,rate:0.95},
   V08:{src:null,who:["fairy"],tts:"應該可以吧？",lang:"zh-TW",pitch:1.5,rate:0.9},   // 劇本時間軸已刪此句，保留 ID 不播
   V27:{src:null,who:["fairy"],tts:"我接下來講解時一定要聽。",lang:"zh-TW",pitch:1.5,rate:0.95},
-  V28:{src:null,who:["sidekick"],tts:"啊？蔣介？",lang:"zh-TW",pitch:0.8,rate:1.0},
+  V28:{src:null,who:["sidekick"],tts:"啊？蔣介？",lang:"zh-TW",pitch:0.8,rate:1.0},   // 字幕照劇本原文；音檔用完整寫法生成以確保發音完整
   V09:{src:null,who:["prince"],tts:"哇——",lang:"zh-TW",pitch:0.9,rate:0.8},
   V10:{src:null,who:["wolf"],tts:"小豬到底在哪！",lang:"zh-TW",pitch:0.75,rate:1.25},
   V11:{src:null,who:["red"],tts:"別追了！",lang:"zh-TW",pitch:1.45,rate:1.25},
@@ -325,7 +325,7 @@ const TIMELINE = [
   {t:"0:59", type:"action", who:"fairy", pose:"lecture", loop:"bob"},
   {t:"1:00", type:"voice", id:"V28"},                              // 跟班：「啊？蔣介？」
   {t:"1:00", type:"action", who:"sidekick", pose:"huh", loop:null},
-  {t:"1:00", type:"action", who:"fairy", pose:"facepalm", loop:null},
+  {t:"1:00", type:"action", who:"fairy", pose:"facepalm", loop:"slapHead"},
   {t:"1:02", type:"narr",  id:"N09"},
   {t:"1:02", type:"action", who:"fairy", pose:"twelve", loop:"idle"},
   {t:"1:02", type:"action", who:"cindy", pose:"stand", loop:"watch", face:1},
@@ -660,7 +660,7 @@ const POSES = {
   deny:P({armL:132,armR:132,eyes:"shift",mouth:"open"}), lookDown:P({tilt:26,lean:10,mouth:"flat"}),
   cry:P({eyes:"sad",mouth:"wail"}), elegant:P({armL:30,armR:100,tilt:-6,eyes:"closed"}),
   mosquito:P({armR:152,lean:5,mouth:"o"}), clap:P({armL:88,armR:88,lean:8,eyes:"angry",mouth:"flat"}),
-  huh:P({tilt:18,eyes:"wide",mouth:"o"}), wiggle:P({armL:62,armR:62,eyes:"happy"}),
+  huh:P({tilt:24,lean:-8,armL:58,armR:58,bdy:-4,eyes:"wide",mouth:"o"}), wiggle:P({armL:62,armR:62,eyes:"happy"}),
   pull:P({armL:60,armR:60,lean:22,mouth:"o"}), disgust:P({lean:-12,armL:20,armR:20,tilt:-10,eyes:"flat",mouth:"frown"}),
   look:P({armR:74,armL:40,tilt:-8,mouth:"flat"}), twirl:P({armL:122,armR:122,eyes:"happy"}),
   showFoot:P({legL:36,armL:20,eyes:"happy"}), shrug:P({armL:56,armR:56,tilt:10,eyes:"worried",mouth:"flat"}),
@@ -730,6 +730,7 @@ const LOOPS = {
                      // 每 7 秒抬頭看場上一眼（說書人也要有反應）
                      const ph2=(l%7)/7; if(ph2>0.72 && ph2<0.92){ const k=Math.sin((ph2-0.72)/0.2*Math.PI); s.tilt -= 14*k; s.lean -= 6*k; s.eyes="open"; } },
   blink:    (s,l)=>{ const ph=(l%3.2)/3.2; if(ph>0.93) s.eyes="closed"; },
+  slapHead: (s,l)=>{ const k=Math.exp(-l*2.4)*Math.sin(l*22); s.armR += 14*k; s.tilt += 5*k; s.dy += 4*Math.abs(k); s.lean += 3*k; },
   // idle：待機的呼吸＋重心轉移＋偶爾看向別處。舞台劇演員沒戲份時也在表演。
   idle:     (s,l)=>{ const a=Math.sin(l*1.9+s.seed), b=Math.sin(l*0.83+s.seed*1.7);
                      s.dy += a*3.2; s.lean += b*3.0; s.tilt += Math.sin(l*1.3+s.seed)*3.6;
