@@ -201,7 +201,7 @@ AUDIO_FILES.trim().split(/\s+/).filter(Boolean).forEach(id=>{ if(AUDIO[id]) AUDI
 const TIMELINE = [
   /* ═══ 幕 1　疼愛（0:00–0:23）═══ */
   {t:"0:00", type:"action", who:"cindy", vis:true, x:250, y:690, pose:"sleep", loop:"snore"},
-  {t:"0:05", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"0:05", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"0:00", type:"action", who:"broom", vis:true, x:300, y:700, rot:82},   // 橫躺在地上，灰姑娘趴在上面
   {t:"0:07.6", type:"action", who:"broom", attach:"cindy", anchor:"handR", rot:0, mv:0.2},   // 驚醒後抓起來
   {t:"0:00", type:"sfx",   id:"S01"},
@@ -240,15 +240,15 @@ const TIMELINE = [
 
   /* ── 說書人反應（劇本：只做反應，不對嘴）── */
   {t:"0:02", type:"action", who:"teller", pose:"flip", loop:"idle"},                   // 翻書
-  {t:"0:04", type:"action", who:"teller", pose:"read", loop:"idle"},
-  {t:"0:16", type:"action", who:"teller", pose:"read", loop:"blink"},                 // 「從不抱怨」→ 抬頭
+  {t:"0:04", type:"action", who:"teller", pose:"read", loop:"read"},
+  {t:"0:16", type:"action", who:"teller", pose:"read", loop:"read"},                 // 「從不抱怨」→ 抬頭
   {t:"0:18", type:"action", who:"teller", pose:"shakeT", loop:null},                  // 搖頭
   {t:"0:21", type:"action", who:"teller", pose:"sigh", loop:"breathe"},               // 嘆氣
-  {t:"0:23", type:"action", who:"teller", pose:"read", loop:"blink"},
+  {t:"0:23", type:"action", who:"teller", pose:"read", loop:"read"},
   /* ═══ 幕 2　小紅帽走錯棚（0:23–0:36）═══ */
   {t:"0:33", type:"action", who:"teller", pose:"facepalmT", loop:null},               // 「走錯棚了」→ 扶額
   {t:"0:36", type:"action", who:"teller", pose:"sigh", loop:"breathe"},
-  {t:"0:39", type:"action", who:"teller", pose:"read", loop:"blink"},
+  {t:"0:39", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"0:23", type:"sfx",   id:"S02"},
   {t:"0:23", type:"action", who:"red", vis:true, x:1660, y:560, pose:"walk", loop:"walk"},
   {t:"0:23", type:"action", who:"red", x:1050, y:610, mv:2.4, loop:"walk", loopDur:2.4},
@@ -295,7 +295,7 @@ const TIMELINE = [
   {t:"0:44", type:"narr",  id:"N06"},
   {t:"0:44", type:"action", who:"fairy", pose:"wiggle", loop:"wiggle"},
   {t:"0:44", type:"action", who:"cindy", pose:"stand", loop:"watch", face:1},   // 期待地看著仙女變魔術
-  {t:"0:44", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"0:44", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"0:45", type:"action", who:"fairy", pose:"pull", loop:null},
   {t:"0:45", type:"action", who:"bagdress", vis:true, x:1060, y:640, mv:0.01},
   {t:"0:45", type:"action", who:"bagdress", attach:"fairy", anchor:"handR", dx:0, dy:-40, mv:0.5, drop:90},
@@ -330,7 +330,7 @@ const TIMELINE = [
   {t:"1:02", type:"action", who:"fairy", pose:"twelve", loop:"idle"},
   {t:"1:02", type:"action", who:"cindy", pose:"stand", loop:"watch", face:1},
   {t:"1:02", type:"action", who:"sidekick", pose:"stand", loop:"watch", face:-1},   // 跟班也在看
-  {t:"1:02", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"1:02", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"1:04", type:"action", who:"fairy", x:1720, mv:0.9, pose:"elegant", loop:"walk", loopDur:0.9},
   {t:"1:05.2", type:"action", who:"fairy", vis:false},   // 退場完成，不要讓翅膀露在舞會畫面
   {t:"1:04", type:"action", who:"sidekick", x:-200, mv:1.0, pose:"walk", loop:"walk", loopDur:1.0},
@@ -341,7 +341,7 @@ const TIMELINE = [
   {t:"1:00", type:"action", who:"teller", pose:"flip", loop:null},                    // 翻書
   /* ═══ 幕 4　舞會（1:04–1:41）═══ */
   {t:"1:13", type:"action", who:"teller", pose:"facepalmT", loop:null},               // 「真的走錯了」→ 扶額
-  {t:"1:16", type:"action", who:"teller", pose:"read", loop:"blink"},
+  {t:"1:16", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"1:30", type:"action", who:"teller", pose:"sigh", loop:"breathe"},               // 鐘聲響起 → 嘆氣
   {t:"1:04", type:"sfx",   id:"S10"},
   {t:"1:04", type:"voice", id:"V09", eyes:"closed", mouth:"open"},
@@ -386,14 +386,14 @@ const TIMELINE = [
   {t:"1:19.2", type:"action", who:"prince", pose:"stand", face:-1, loop:"idle"},
   {t:"1:19.2", type:"action", who:"guardA", pose:"stand", loop:"idle"},
   {t:"1:19.2", type:"action", who:"guardB", pose:"stand", loop:"idle"},
-  {t:"1:19.2", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"1:19.2", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"1:22", type:"voice", id:"V13", eyes:"worried", mouth:"open"},
   {t:"1:22", type:"action", who:"cindy", pose:"hurry", loop:"bob"},
   {t:"1:24", type:"voice", id:"V14", eyes:"wide", mouth:"open"},
   {t:"1:24", type:"action", who:"prince", pose:"shock", loop:"react"},
   {t:"1:24", type:"action", who:"guardA", pose:"stand", loop:"watch", face:-1},
   {t:"1:24", type:"action", who:"guardB", pose:"stand", loop:"watch", face:-1},
-  {t:"1:24", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"1:24", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"1:25", type:"voice", id:"V15", eyes:"shift", mouth:"open"},
   {t:"1:25", type:"action", who:"cindy", pose:"drive", loop:"drive"},
   {t:"1:25.4", type:"action", who:"prince", pose:"confused", loop:"bob"},
@@ -473,7 +473,7 @@ const TIMELINE = [
   {t:"1:55.9", type:"action", who:"prince", pose:"stand", loop:"idle", face:-1},
   {t:"1:55.9", type:"action", who:"guardA", pose:"stand", loop:"idle"},
   {t:"1:55.9", type:"action", who:"guardB", pose:"stand", loop:"idle"},
-  {t:"1:55.9", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"1:55.9", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"1:56.0", type:"action", who:"pink", vis:true, attach:"dad", anchor:"handR", dx:0, dy:-4, mv:0.01},   // 從西裝內袋掏出螢光粉拖鞋
   {t:"1:56.4", type:"action", who:"dad", pose:"swap", loop:null},                       // 蹲下換鞋
   {t:"1:56.5", type:"action", who:"spare", attach:"dad", anchor:"handL", dx:0, dy:0, mv:0.2},              // 真鞋被撿起來
@@ -484,7 +484,7 @@ const TIMELINE = [
   {t:"1:57.6", type:"action", who:"prince", pose:"inspect", loop:"idle"},
   {t:"1:57.6", type:"action", who:"guardA", pose:"stand", loop:"watch", face:1},
   {t:"1:57.6", type:"action", who:"guardB", pose:"stand", loop:"watch", face:1},
-  {t:"1:57.6", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"1:57.6", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"1:58", type:"voice", id:"V21", eyes:"flat", mouth:"flat"},
   {t:"2:00", type:"voice", id:"V22", eyes:"shift", mouth:"flat"},
   {t:"2:00", type:"action", who:"dad", pose:"shrug", loop:"tremble"},
@@ -518,7 +518,7 @@ const TIMELINE = [
   {t:"2:08", type:"action", who:"teller", pose:"flip", loop:null},
   /* ═══ 幕 6　回馬槍加接舞（2:12–2:34）═══ */
   {t:"2:20", type:"action", who:"teller", pose:"shakeT", loop:null},                  // 「大概吧」→ 搖頭
-  {t:"2:22", type:"action", who:"teller", pose:"read", loop:"blink"},
+  {t:"2:22", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"2:29", type:"action", who:"teller", pose:"sigh", loop:"breathe"},               // 「算了」→ 嘆氣
   {t:"2:30", type:"action", who:"teller", pose:"facepalmT", loop:null},               // 「舞會開始！」→ 扶額
   {t:"2:12", type:"narr",  id:"N20"},
@@ -530,7 +530,7 @@ const TIMELINE = [
   {t:"2:12", type:"action", who:"dad", pose:"cheer", loop:"bob", x:980, mv:0.4},
   {t:"2:12", type:"action", who:"guardA", pose:"cheer", loop:"idle", x:1120, mv:0.4},
   {t:"2:12", type:"action", who:"guardB", pose:"stand", loop:"idle", x:1260, mv:0.4},
-  {t:"2:12", type:"action", who:"teller", pose:"read", loop:"idle"},
+  {t:"2:12", type:"action", who:"teller", pose:"read", loop:"read"},
   {t:"2:12", type:"action", who:"prince", pose:"kneel", loop:"idle"},
   {t:"2:17", type:"action", who:"cindy", pose:"point", loop:null},
   {t:"2:17", type:"action", who:"prince", pose:"stand", loop:null, face:-1, x:960, mv:0.5},
@@ -723,15 +723,19 @@ const LOOPS = {
   shakeHead:(s,l)=>{ s.tilt += Math.sin(l*10)*14; },
   spin:     (s,l)=>{ s.rot = l*720; },
   dizzy:    (s,l)=>{ const k=Math.sin(l*9); s.tilt += k*9; s.lean += Math.cos(l*9)*5; s.armL += 30+k*20; s.armR += 30-k*20; s.x += Math.sin(l*9)*6; },
-  read:     (s,l)=>{ const a=Math.sin(l*1.7), b=Math.sin(l*0.7);
-                     s.tilt += a*5; s.dy += b*2.5; s.lean += b*2.5;
-                     // 每 3.2 秒翻一次頁：手臂抬起再放下
-                     const ph=(l%3.2)/3.2; if(ph<0.14){ const k=Math.sin(ph/0.14*Math.PI); s.armR += 34*k; s.tilt += 4*k; } },
+  read:     (s,l)=>{ const a=Math.sin(l*2.1), b=Math.sin(l*0.9);
+                     s.tilt += a*8; s.dy += b*4; s.lean += b*4; s.x += b*4;
+                     // 每 2.6 秒翻一次頁：手臂抬起再放下
+                     const ph=(l%2.6)/2.6; if(ph<0.18){ const k=Math.sin(ph/0.18*Math.PI); s.armR += 48*k; s.armL += 14*k; s.tilt += 7*k; s.dy -= 3*k; }
+                     // 每 7 秒抬頭看場上一眼（說書人也要有反應）
+                     const ph2=(l%7)/7; if(ph2>0.72 && ph2<0.92){ const k=Math.sin((ph2-0.72)/0.2*Math.PI); s.tilt -= 14*k; s.lean -= 6*k; s.eyes="open"; } },
   blink:    (s,l)=>{ const ph=(l%3.2)/3.2; if(ph>0.93) s.eyes="closed"; },
   // idle：待機的呼吸＋重心轉移＋偶爾看向別處。舞台劇演員沒戲份時也在表演。
   idle:     (s,l)=>{ const a=Math.sin(l*1.9+s.seed), b=Math.sin(l*0.83+s.seed*1.7);
-                     s.dy += a*2.4; s.lean += b*2.2; s.tilt += Math.sin(l*1.3+s.seed)*2.6;
-                     s.armL += a*5; s.armR -= a*5; s.x += b*3; },
+                     s.dy += a*3.2; s.lean += b*3.0; s.tilt += Math.sin(l*1.3+s.seed)*3.6;
+                     s.armL += a*7; s.armR -= a*7; s.x += b*4.5;
+                     // 每 5 秒左右觀察一下（站崗的感覺）
+                     const ph=(l%5)/5; if(ph>0.8){ const k=Math.sin((ph-0.8)/0.2*Math.PI); s.tilt += 9*k; s.lean += 3*k; } },
   // watch：專注看著場上某處（跟著劇情的「觀眾反應」），身體微微前傾
   watch:    (s,l)=>{ const a=Math.sin(l*2.2+s.seed); s.lean += 5+a*1.6; s.tilt += Math.sin(l*1.1+s.seed)*4; s.dy += a*1.8; },
   // react：被別人的話嚇到／傻眼時的短促反應
@@ -1200,10 +1204,37 @@ function evalTrack(tr, init, T, kind, seed, name){
     if(!s.attach) s.y -= arcOff; return {s,cur,local}; }
   const pp = POSES[from.pose]||POSES.stand, cp = POSES[to.pose]||POSES.stand;
   const bl = cur? (cur.blend!==undefined? cur.blend : 0.3) : 0.3;
-  const kb = ease(clamp01(local/bl));
+  let kb = ease(clamp01(local/bl));
+  // 預備動作（anticipation）：大動作前先反向蓄力一下，卡通表演的基本功。
+  // 只在轉換幅度大、且不是靜止→靜止時做，避免小動作抖動。
+  const delta = Math.abs(cp.lean-pp.lean)+Math.abs(cp.armL-pp.armL)+Math.abs(cp.armR-pp.armR)+Math.abs(cp.bdy-pp.bdy);
+  const ant = cur? (cur.anticipate!==undefined? cur.anticipate : (delta>60? 0.16 : 0)) : 0;
+  let antK = 0;
+  if(ant>0 && local < ant*1.6){
+    // 前段反向蓄力，後段才爆發
+    const a = local/ant;
+    antK = a<1 ? -Math.sin(a*Math.PI)*0.22 : 0;
+    kb = a<1 ? 0 : ease(clamp01((local-ant)/(bl-ant)));
+  }
   NUM_POSE.forEach(f=>{ s[f]=lerp(pp[f],cp[f],kb); });
+  if(antK!==0){
+    // 蓄力：身體往反方向縮、手往反方向收
+    s.lean += (pp.lean-cp.lean)*antK*0.5;
+    s.bdy += (cp.bdy-pp.bdy)*antK*0.5 + 5*Math.abs(antK);
+    s.armL += (pp.armL-cp.armL)*antK*0.4;
+    s.armR += (pp.armR-cp.armR)*antK*0.4;
+    s.sqy = 1 + 0.06*Math.abs(antK);
+  }
   s.eyes = (kb<0.5? pp.eyes : cp.eyes); s.mouth = (kb<0.5? pp.mouth : cp.mouth);
   if(cur && cur.eyes) s.eyes = cur.eyes; if(cur && cur.mouth) s.mouth = cur.mouth;
+  // 餘震（follow-through）：大動作到位後的彈性回彈，讓動作有重量感
+  if(delta>60 && local>bl && local<bl+0.55){
+    const ft = (local-bl)/0.55, damp = Math.exp(-ft*4.5), osc = Math.sin(ft*18);
+    s.lean += (cp.lean-pp.lean)*0.10*damp*osc;
+    s.bdy += 7*damp*Math.abs(osc);
+    s.armL += (cp.armL-pp.armL)*0.08*damp*osc;
+    s.armR += (cp.armR-pp.armR)*0.08*damp*osc;
+  }
   // 台詞的表情標註：整句台詞期間都優先（不只在那個時間點），
   // 否則同時間點的動作條目會把表情蓋掉。
   if(s.vis && kind==="actor"){
